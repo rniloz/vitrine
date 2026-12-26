@@ -3,11 +3,13 @@ import { mergeApps, moveBefore, sortApps, windowsOf } from "@/core/apps";
 import { accentFrom, contrast, hexToRgb, hsvToRgb, onColor, parseColor, rgbToHex, rgbToHsv } from "@/core/color";
 import { coverRect } from "@/core/backdrop";
 import { defaultsOf, iconStyle, parseConfig, SECTION_IDS, THEMES } from "@/core/config";
-import { diffStyle, PRESETS, resolveStyle } from "@/core/iconStyle";
+import { monthDays, timeText } from "@/core/clock";
+import { diffStyle, ICON_COLORS, PRESETS, resolveStyle, tinted } from "@/core/iconStyle";
 import type { AppEntry, RunningWindow } from "@/core/native";
 import { rank, score } from "@/core/rank";
 import type { App } from "@/core/runtime";
 import { magnify, spring, step } from "@/core/spring";
+import { newer, readRelease } from "@/core/updates";
 import { fit, snapRect, snapZone } from "@/core/wm";
 import { calculate } from "@/features/search/calc";
 import { comboFrom, comboProblem } from "@/features/settings/shortcuts";
@@ -159,3 +161,35 @@ describe("shortcuts", () => {
     expect(comboProblem("F9")).toBeNull();
   });
 });
+
+describe("updates", () => {
+  it("compares versions by number, not text", () => {
+    expect(newer("1.10.0", "1.9.9")).toBe(true);
+    expect(newer("v2.0.0", "1.9.9")).toBe(true);
+    for (const [a, b] of [["1.1.0", "1.1.0"], ["1.0.9", "1.1.0"], ["latest", "1.0.0"], ["1.2", "1.0.0"]]) expect(newer(a, b), a).toBe(false);
+  });
+  it("only accepts an installer from Vitrine's own releases", () => {
+    const rel = (url: string, o: object = {}) => ({ tag_name: "v1.2.0", body: "x", assets: [{ browser_download_url: url }], ...o });
+    const good = "https://github.com/rniloz/vitrine/releases/download/v1.2.0/Vitrine_1.2.0_x64-setup.exe";
+    expect(readRelease(rel(good))).toMatchObject({ version: "1.2.0", download: good });
+    for (const bad of ["https://evil.example/Vitrine-setup.exe", "https://github.com/other/vitrine/releases/download/v1/x-setup.exe", good.replace(".exe", ".zip")]) expect(readRelease(rel(bad)), bad).toBeNull();
+    expect(readRelease(rel(good, { prerelease: true }))).toBeNull();
+    expect(readRelease(null)).toBeNull();
+    expect(readRelease({ tag_name: "v1.2.0" })).toBeNull();
+  });
+});
+describe("clock and calendar", () => {
+  it("lays out whole weeks from the chosen first day", () => {
+    const d = monthDays(2026, 11, 1); // December 2026 starts on a Tuesday
+    expect(d).toHaveLength(42);
+    expect(d[0].getDay()).toBe(1);
+    expect([d[0].getDate(), d[1].getDate(), d[1].getMonth()]).toEqual([30, 1, 11]);
+    expect(monthDays(2026, 1, 0)[0].getDate()).toBe(1); // February 2026 starts on a Sunday
+  });
+  it("formats hours the way the user picked", () => {
+    const f = { ...defaultsOf("bar"), seconds: false }, t = new Date(2026, 0, 1, 15, 5);
+    expect(timeText(t, { ...f, hours: "24" })).toContain("15");
+    expect(timeText(t, { ...f, hours: "12" })).toMatch(/^3\D/);
+  });
+});
+it("one-colour icons are valid styles", () => { for (const c of ICON_COLORS) expect(iconStyle(tinted(c.value))).toEqual(tinted(c.value)); });

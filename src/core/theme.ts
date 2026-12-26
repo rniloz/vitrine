@@ -1,10 +1,16 @@
 /** Theme engine: turns a Theme into the CSS custom properties every surface uses. */
 import type { CSSProperties } from "react";
-import { alpha, mix, onColor } from "./color";
+import { accentFrom, alpha, mix, onColor } from "./color";
 import type { Appearance, DockConfig, GlassMaterial, Gradient, Theme } from "./config";
 
 type Vars = Record<`--${string}`, string>;
 export const activeTheme = (a: Appearance, systemDark: boolean): Theme => (a.mode === "dark" || (a.mode === "auto" && systemDark) ? a.dark : a.light);
+/** The active theme, with its accent taken from the wallpaper when asked to. */
+export function shownTheme(a: Appearance, systemDark: boolean, palette: string[]): Theme {
+  const t = activeTheme(a, systemDark);
+  const accent = a.autoAccent ? accentFrom(palette, t.mode) : null;
+  return accent ? { ...t, accent } : t;
+}
 export const gradientCss = (g: Gradient, a = 1) => `linear-gradient(${g.angle}deg, ${alpha(g.from, a)}, ${alpha(g.to, a)})`;
 
 export function materialVars(g: GlassMaterial, tint: string, border: string, highlight: string, mode: "light" | "dark", grad?: Gradient): Vars {

@@ -31,7 +31,7 @@ function Card({ w }: { w: RunningWindow }) {
     </div>
   );
 }
-function Panel({ app, x, y }: { app: App; x: number; y: number }) {
+function Panel({ app, x, y, hover }: { app: App; x: number; y: number; hover: boolean }) {
   const d = useSection("dock");
   const running = useRt((s) => s.running);
   const ref = useRef<HTMLDivElement>(null);
@@ -47,7 +47,24 @@ function Panel({ app, x, y }: { app: App; x: number; y: number }) {
     wake(400);
   }, [wins.length, cols]);
   const top = d.edge === "bottom" ? y - off - h : d.edge === "top" ? y + off : clamp(y - h / 2, a.y + 10, a.y + a.h - h - 10);
-  useEffect(() => { ref.current?.querySelector<HTMLElement>(".pick__open")?.focus({ preventScroll: true }); }, []);
+  useEffect(() => { if (!hover) ref.current?.querySelector<HTMLElement>(".pick__open")?.focus({ preventScroll: true }); }, [hover]);
+  // A hover preview goes away once the pointer has left both icon and preview.
+  useEffect(() => {
+    if (!hover) return;
+    let t: ReturnType<typeof setTimeout> | undefined;
+    const leave = () => { t ??= setTimeout(close, 260); };
+    const move = (e: PointerEvent) => {
+      const el = e.target as HTMLElement;
+      if (el.closest(".pickwrap") || el.closest(".dock__item")) { clearTimeout(t); t = undefined; } else leave();
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("vitrine:pointer-out", leave);
+    return () => {
+      clearTimeout(t);
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("vitrine:pointer-out", leave);
+    };
+  }, [hover]);
   useEffect(() => { if (!wins.length) close(); }, [wins.length]);
   const key = (e: React.KeyboardEvent) => {
     if (e.key === "Escape") { e.stopPropagation(); return close(); }
@@ -59,6 +76,7 @@ function Panel({ app, x, y }: { app: App; x: number; y: number }) {
   };
   return (
     <motion.div className="pickwrap" style={{ left, top, width }} initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, transition: { duration: 0.1 } }} transition={{ type: "spring", stiffness: 560, damping: 38 }}>
+      {hover && <span className="pickwrap__bridge" data-hit />}
       <Glass innerRef={ref} hit solid="pop" radius={22} className="picks" role="dialog" aria-label={`Windows of ${app.name}`} onKeyDown={key}>
         <header><b>{app.name}</b><button type="button" onClick={() => { close(); void launch(app); }}><Plus size={14} />New window</button></header>
         <div className="picks__grid" style={{ gridTemplateColumns: `repeat(${cols}, 224px)`, maxHeight: a.h * 0.7 }}>{wins.map((w) => <Card key={w.hwnd} w={w} />)}</div>
@@ -69,5 +87,5 @@ function Panel({ app, x, y }: { app: App; x: number; y: number }) {
 export function WindowPicker() {
   const p = useRt((s) => s.picker);
   const app = useRt((s) => (s.picker ? s.byId.get(s.picker.id) : undefined));
-  return <AnimatePresence>{p && app && <Panel key={p.id} app={app} x={p.x} y={p.y} />}</AnimatePresence>;
+  return <AnimatePresence>{p && app && <Panel key={p.id} app={app} x={p.x} y={p.y} hover={!!p.hover} />}</AnimatePresence>;
 }

@@ -2,6 +2,9 @@ import { MotionConfig } from "motion/react";
 import { useEffect } from "react";
 import { useAssetPath, useTheme } from "./components/Glass";
 import { ContextMenu, DragLayer, Toasts } from "./components/Layers";
+import { UpdateCard } from "./components/UpdateCard";
+import { Calendar } from "./features/bar/Calendar";
+import { MenuBar } from "./features/bar/MenuBar";
 import { ControlCenter } from "./features/control/ControlCenter";
 import { Dock, toggleLibrary } from "./features/dock/Dock";
 import { WindowPicker } from "./features/dock/WindowPicker";
@@ -9,11 +12,13 @@ import { Search } from "./features/search/Search";
 import { Windows } from "./features/windows/Windows";
 import { importApps, refreshImported, scanApps } from "./core/apps";
 import { measureTones, sceneOf } from "./core/backdrop";
+import { FONT_STACKS } from "./core/config";
 import { errorText, native, on } from "./core/native";
 import { closeMenu, toast, useRt } from "./core/runtime";
 import { applyBoot, flushAll, update, useConfig, useSection } from "./core/store";
 import { setLive, setPainter, startCompositor, wake } from "./core/surfaces";
 import { themeVars } from "./core/theme";
+import { startUpdateChecks } from "./core/updates";
 import { useBackdropImage } from "./core/useBackdrop";
 import { startVideoGlass } from "./core/videoGlass";
 import { openWindow, relayout, useWm } from "./core/wm";
@@ -26,8 +31,8 @@ const refreshRunning = () => native.windows().then((running) => {
 function hotkey(name: string) {
   const rt = useRt.getState();
   const focus = () => void native.focus().catch(() => {});
-  if (name === "search") return useRt.setState({ search: !rt.search, control: false, menu: null, picker: null });
-  if (name === "control") { if (!rt.control) focus(); return useRt.setState({ control: !rt.control, search: false, menu: null, picker: null }); }
+  if (name === "search") return useRt.setState({ search: !rt.search, control: false, menu: null, picker: null, calendar: null });
+  if (name === "control") { if (!rt.control) focus(); return useRt.setState({ control: !rt.control, controlTop: false, search: false, menu: null, picker: null, calendar: null }); }
   if (name === "dock") return useRt.setState({ dockHidden: !rt.dockHidden });
   focus();
   if (name === "library") toggleLibrary();
@@ -46,7 +51,7 @@ function dropFiles(paths: string[], x: number, y: number) {
 function useLauncher() {
   useEffect(() => {
     let dead = false;
-    const stops: (() => void)[] = [startCompositor()];
+    const stops: (() => void)[] = [startCompositor(), startUpdateChecks()];
     const sub = <T,>(e: string, f: (p: T) => void) => void on<T>(e, f).then((s) => (dead ? s() : stops.push(s)));
     void (async () => {
       try {
@@ -69,7 +74,7 @@ function useLauncher() {
     sub<{ own: boolean; desktop: boolean }>("foreground", (f) => {
       void refreshRunning();
       if (f.own) return;
-      useRt.setState({ search: false, control: false });
+      useRt.setState({ search: false, control: false, calendar: null });
       closeMenu();
       useRt.setState({ picker: null });
       if (f.desktop) useWm.setState({ aside: false });
@@ -92,8 +97,9 @@ function useLauncher() {
       const s = useRt.getState();
       if (t.closest(".dock, .menuwrap, .popover, .toasts")) return;
       if (s.picker && !t.closest(".picks")) useRt.setState({ picker: null });
-      if (s.control && !t.closest(".cc")) useRt.setState({ control: false });
-      if (s.search && !t.closest(".search")) useRt.setState({ search: false });
+      if (s.calendar && !t.closest(".cal, .bar__clock")) useRt.setState({ calendar: null });
+      if (s.control && !t.closest(".cc, .bar")) useRt.setState({ control: false });
+      if (s.search && !t.closest(".search, .bar")) useRt.setState({ search: false });
     };
     const context = (e: Event) => { if (!(e.target as HTMLElement).closest("input")) e.preventDefault(); };
     window.addEventListener("resize", resize);
@@ -122,6 +128,21 @@ function Effects() {
   const wall = useConfig((s) => s.config.wallpaper), general = useConfig((s) => s.config.general), shortcuts = useConfig((s) => s.config.shortcuts), saved = useConfig((s) => s.config.dock);
   const { systemWallpaper, animations, metrics } = useRt();
   const booted = useConfig((s) => s.profile > 0);
+  const bar = useSection("bar"), savedBar = useConfig((s) => s.config.bar);
+  useEffect(() => { relayout(); wake(900); }, [bar]);
+  const barPx = savedBar.on && savedBar.reserve ? Math.round((savedBar.height + (savedBar.look === "floating" ? 6 : 0)) * (metrics?.scale ?? 1)) : 0;
+  useEffect(() => {
+    const r = document.documentElement;
+    const font = FONT_STACKS[a.font].css;
+    for (const k of ["--font", "--font-display"]) if (font) r.style.setProperty(k, `${font}, "Segoe UI", sans-serif`); else r.style.removeProperty(k);
+    r.style.setProperty("--ts", String(a.textSize));
+  }, [a.font, a.textSize]);
+  // Re-read only when the wallpaper really changed.
+  const wallKey = wall.source === "image" && wall.target === "live" ? wall.asset : systemWallpaper.path;
+  useEffect(() => {
+    if (!a.autoAccent || !booted) return;
+    native.palette(wall.source === "image" && wall.target === "live" ? wall.asset : null).then((palette) => useRt.setState({ palette })).catch(() => {});
+  }, [a.autoAccent, booted, wallKey, wall.source, wall.target, wall.asset]);
   const reduced = a.motion === "reduced" || (a.motion === "system" && !animations);
   const assetPath = useAssetPath();
   const scene = sceneOf(wall, systemWallpaper, assetPath);
@@ -170,8 +191,8 @@ function Effects() {
   const replaceTaskbar = general.replaceTaskbar && !dockHidden;
   const px = (saved.reserve || replaceTaskbar) && !saved.autoHide && !dockHidden ? Math.round(((saved.iconSize + saved.padding * 2) * saved.scale + saved.margin * 2) * (metrics?.scale ?? 1)) : 0;
   useEffect(() => {
-    if (booted) native.overlayOptions({ hideFullscreen: general.hideFullscreen, replaceTaskbar, monitor: general.monitor, reserveEdge: saved.edge, reservePx: px }).then(refreshMetrics).catch(() => {});
-  }, [booted, general.hideFullscreen, general.monitor, replaceTaskbar, saved.edge, px]);
+    if (booted) native.overlayOptions({ hideFullscreen: general.hideFullscreen, replaceTaskbar, monitor: general.monitor, reserveEdge: saved.edge, reservePx: px, barPx }).then(refreshMetrics).catch(() => {});
+  }, [booted, general.hideFullscreen, general.monitor, replaceTaskbar, saved.edge, px, barPx]);
   useEffect(() => {
     if (!booted) return;
     const f = () => void native.applyShortcuts(useConfig.getState().config.shortcuts).then((shortcutErrors) => useRt.setState({ shortcutErrors })).catch(() => {});
@@ -190,7 +211,7 @@ export function App() {
   return (
     <MotionConfig reducedMotion={reduced ? "always" : "never"}>
       <Effects />
-      {ready && <><Windows /><Dock /><WindowPicker /><ControlCenter /><Search /><ContextMenu /><Toasts /><DragLayer /></>}
+      {ready && <><MenuBar /><Windows /><Dock /><WindowPicker /><ControlCenter /><Calendar /><Search /><UpdateCard /><ContextMenu /><Toasts /><DragLayer /></>}
     </MotionConfig>
   );
 }

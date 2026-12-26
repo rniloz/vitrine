@@ -6,6 +6,7 @@ import type { AppEntry, Asset, DesktopPicture, Metrics, RunningWindow, Usage } f
 export interface MenuItem { label: string; icon?: LucideIcon; run?: () => void; danger?: boolean; disabled?: boolean; note?: string; checked?: boolean; separator?: boolean }
 export interface Toast { id: number; text: string; kind: "info" | "error" }
 export interface App extends AppEntry { originalName: string; realPath: string | null; missing?: boolean }
+export interface UpdateInfo { version: string; download: string; page: string; notes: string }
 export type BackdropMode = "image" | "canvas";
 
 interface RtState {
@@ -29,7 +30,14 @@ interface RtState {
   dockHidden: boolean;
   menu: { x: number; y: number; items: MenuItem[]; title?: string } | null;
   /** Window picker of an app, next to the dock icon it belongs to. */
-  picker: { id: string; x: number; y: number } | null;
+  picker: { id: string; x: number; y: number; hover?: boolean } | null;
+  /** Anchor of the open calendar. */
+  calendar: { x: number; y: number } | null;
+  /** Opened from the menu bar, so it belongs at the top. */
+  controlTop: boolean;
+  /** Main colours of the current wallpaper. */
+  palette: string[];
+  update: UpdateInfo | null;
   toasts: Toast[];
   launching: Record<string, number>;
   /** Bumped when the backdrop brightness map changes. */
@@ -40,7 +48,7 @@ interface RtState {
 }
 export const useRt = create<RtState>(() => ({
   installed: [], scan: "loading", scanError: "", importedIcons: {}, apps: [], byId: new Map(), running: [], usage: [], assets: [], metrics: null,
-  systemWallpaper: { path: null, foreign: false, color: "#1d2433" }, systemDark: false, animations: true, dataDir: "", search: false, control: false, dockHidden: false, menu: null, picker: null, toasts: [], launching: {}, tones: 0, liveTone: null, shortcutErrors: {},
+  systemWallpaper: { path: null, foreign: false, color: "#1d2433" }, systemDark: false, animations: true, dataDir: "", search: false, control: false, dockHidden: false, menu: null, picker: null, calendar: null, controlTop: false, palette: [], update: null, toasts: [], launching: {}, tones: 0, liveTone: null, shortcutErrors: {},
 }));
 
 let toastId = 0;

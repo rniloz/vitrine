@@ -46,12 +46,12 @@ export function ThemePage({ a, theme }: P) {
       <Group title="Dark"><div className="themes">{THEMES.filter((t) => t.mode === "dark").map((t) => <ThemeCard key={t.id} t={t} on={same(t)} pick={() => pickTheme(t)} />)}</div></Group>
       <Group title="Behavior">
         <Row label="Blur what's behind" hint="Blurs apps and videos behind the glass as they move. Uses more power, and Windows leaves Vitrine out of screenshots and screen sharing. Off: the glass shows your wallpaper."><Toggle label="Blur what's behind" on={a.blurBehind} onChange={(blurBehind) => editDraft("appearance", { blurBehind })} /></Row>
-        <Row label="Animation"><Segmented label="Animation" value={a.motion} options={[{ id: "system", name: "Follow Windows" }, { id: "full", name: "Full" }, { id: "reduced", name: "Reduced" }]} onChange={(motion) => editDraft("appearance", { motion })} /></Row>
       </Group>
     </>
   );
 }
-export function ColorPage({ theme: t }: P) {
+export function ColorPage({ a, theme: t }: P) {
+  const auto = a.autoAccent;
   const w = useConfig((s) => s.draft!.wallpaper);
   const [pal, setPal] = useState<string[]>([]);
   const ratio = contrast(t.text, mix(t.background, t.tint, 0.4));
@@ -68,7 +68,8 @@ export function ColorPage({ theme: t }: P) {
         {pal.length > 0 ? <div className="palette">{pal.map((c) => <button type="button" key={c} aria-label={`Use ${c} as accent`} title={c} style={{ background: c }} onClick={() => patch(t, { accent: c })} />)}</div> : <p className="hint">Picks an accent color out of the wallpaper.</p>}
       </Group>
       <Group title="Colors">
-        {field("accent", "Accent")}{field("text", "Text", ratio < 4.5 ? `Low contrast (${ratio.toFixed(1)}:1) against the background color` : undefined)}{field("icon", "Interface icons")}{field("background", "Background")}{field("tint", "Glass tint")}{field("border", "Border")}{field("highlight", "Highlights")}
+        <Row label="Accent follows the wallpaper" hint="Updates by itself when the wallpaper changes"><Toggle label="Accent follows the wallpaper" on={auto} onChange={(autoAccent) => editDraft("appearance", { autoAccent })} /></Row>
+        {!auto && field("accent", "Accent")}{field("text", "Text", ratio < 4.5 ? `Low contrast (${ratio.toFixed(1)}:1) against the background color` : undefined)}{field("icon", "Interface icons")}{field("background", "Background")}{field("tint", "Glass tint")}{field("border", "Border")}{field("highlight", "Highlights")}
       </Group>
       <Group title="Gradient"><GradientField label="Tint the glass with a gradient" value={t.gradient} onChange={(gradient) => patch(t, { gradient })} /></Group>
     </>
@@ -90,7 +91,7 @@ export function GlassPage({ theme: t }: P) {
 export function DockPage({ d }: { d: DockConfig }) {
   const set = (p: Partial<DockConfig>) => editDraft("dock", p);
   const s = (k: "scale" | "iconSize" | "spacing" | "padding" | "length" | "radius" | "margin" | "magnify", label: string, min: number, max: number, step: number, f = px, hint?: string) => <Row label={label} hint={hint}><Slider label={label} value={d[k]} min={min} max={max} step={step} format={f} onChange={(v) => set({ [k]: v })} /></Row>;
-  const t = (k: "autoHide" | "indicators" | "labels" | "reserve" | "showStart" | "showLibrary" | "showSearch" | "showControl" | "showBin" | "showClock", label: string, hint?: string) => <Row label={label} hint={hint}><Toggle label={label} on={d[k]} onChange={(v) => set({ [k]: v })} /></Row>;
+  const t = (k: "autoHide" | "indicators" | "hoverPreview" | "labels" | "reserve" | "showStart" | "showLibrary" | "showSearch" | "showControl" | "showBin" | "showClock", label: string, hint?: string) => <Row label={label} hint={hint}><Toggle label={label} on={d[k]} onChange={(v) => set({ [k]: v })} /></Row>;
   const hasMonitor = !!useRt((r) => r.metrics);
   return (
     <>
@@ -103,7 +104,9 @@ export function DockPage({ d }: { d: DockConfig }) {
         {s("scale", "Dock size", 0.6, 1.6, 0.05, pct)}{s("iconSize", "Icon size", 24, 88, 1)}{s("spacing", "Icon spacing", 0, 32, 1)}{s("padding", "Thickness", 2, 32, 1)}{s("length", "Minimum length", 0, 100, 1, (v) => `${v}%`)}{s("radius", "Corner radius", 0, 60, 1)}{s("magnify", "Magnification", 1, 2.4, 0.05, (v) => `${v.toFixed(2)}×`)}
       </Group>
       <Group title="Behavior">
-        {t("autoHide", "Hide automatically")}{hasMonitor && t("reserve", "Keep space free for the dock", "Maximized apps stop at the dock's edge")}{t("indicators", "Mark running apps")}{t("labels", "Show names on hover")}
+        {t("autoHide", "Hide automatically")}{hasMonitor && t("reserve", "Keep space free for the dock", "Maximized apps stop at the dock's edge")}{t("indicators", "Mark running apps")}{d.indicators && <Row label="Mark style"><Segmented label="Mark style" value={d.indicatorStyle} options={[{ id: "dot", name: "Dots" }, { id: "bar", name: "Bar" }, { id: "glow", name: "Glow" }]} onChange={(indicatorStyle) => set({ indicatorStyle })} /></Row>}
+        <Row label="When an app opens"><Segmented label="When an app opens" value={d.launchEffect} options={[{ id: "bounce", name: "Bounce" }, { id: "pulse", name: "Pulse" }, { id: "none", name: "Nothing" }]} onChange={(launchEffect) => set({ launchEffect })} /></Row>
+        {t("hoverPreview", "Show windows on hover", "Rest on a running app to see its windows")}{t("labels", "Show names on hover")}
       </Group>
       <Group title="Buttons">{t("showStart", "Start")}{t("showLibrary", "App Library")}{t("showSearch", "Search")}{t("showControl", "Control Center")}{t("showBin", "Recycle Bin")}{t("showClock", "Clock")}</Group>
       <Group title="Material">

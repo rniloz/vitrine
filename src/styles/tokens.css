@@ -2,7 +2,7 @@
 :root {
   --font: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
   --font-display: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
-  --t-xs: 11px; --t-sm: 12px; --t-md: 13px; --t-lg: 15px; --t-xl: 20px;
+  --ts: 1; --t-xs: calc(11px * var(--ts)); --t-sm: calc(12px * var(--ts)); --t-md: calc(13px * var(--ts)); --t-lg: calc(15px * var(--ts)); --t-xl: calc(20px * var(--ts));
   --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px;
   --r-sm: 8px; --r-md: 12px; --r-lg: 18px;
   --ease: cubic-bezier(0.22, 0.8, 0.24, 1);

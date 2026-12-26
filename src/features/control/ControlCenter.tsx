@@ -211,7 +211,7 @@ export function ControlCenter() {
   const d = useSection("dock");
   useRt((s) => s.metrics);
   const a = workArea(), thick = (d.iconSize + d.padding * 2) * d.scale + d.margin + 14;
-  const top = d.edge !== "bottom";
+  const top = useRt((s) => s.controlTop) || d.edge !== "bottom";
   const pos = { right: window.innerWidth - a.x - a.w + (d.edge === "right" ? thick : 16), ...(top ? { top: a.y + (d.edge === "top" ? thick : 16) } : { bottom: window.innerHeight - a.y - a.h + thick }) };
-  return <AnimatePresence>{open && <motion.div key="cc" className="ccwrap" style={{ ...pos, maxHeight: a.h - thick + 60, transformOrigin: top ? "top right" : "bottom right" }} initial={{ opacity: 0, scale: 0.94, y: top ? -12 : 12 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.96, transition: { duration: 0.13 } }} transition={{ type: "spring", stiffness: 480, damping: 36 }}><Center /></motion.div>}</AnimatePresence>;
+  return <AnimatePresence>{open && <motion.div key="cc" className="ccwrap" style={{ ...pos, maxHeight: a.h - (d.edge === "bottom" || d.edge === "top" ? thick : 0) + 60, transformOrigin: top ? "top right" : "bottom right" }} initial={{ opacity: 0, scale: 0.94, y: top ? -12 : 12 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.96, transition: { duration: 0.13 } }} transition={{ type: "spring", stiffness: 480, damping: 36 }}><Center /></motion.div>}</AnimatePresence>;
 }

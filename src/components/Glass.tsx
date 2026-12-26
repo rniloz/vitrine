@@ -1,7 +1,7 @@
-import { createContext, type CSSProperties, type HTMLAttributes, type RefObject, useContext, useId, useLayoutEffect, useRef, useState } from "react";
+import { createContext, type CSSProperties, type HTMLAttributes, type RefObject, useContext, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { lensMap } from "@/core/lens";
 import { registerSurface, wake } from "@/core/surfaces";
-import { activeTheme } from "@/core/theme";
+import { shownTheme } from "@/core/theme";
 import { useRt } from "@/core/runtime";
 import { useSection } from "@/core/store";
 
@@ -13,7 +13,8 @@ export const RefractionContext = createContext<number | null>(null);
 export function useTheme() {
   const a = useSection("appearance");
   const dark = useRt((s) => s.systemDark);
-  return activeTheme(a, dark);
+  const palette = useRt((s) => s.palette);
+  return useMemo(() => shownTheme(a, dark, palette), [a, dark, palette]);
 }
 interface Props extends HTMLAttributes<HTMLDivElement> {
   radius?: number;

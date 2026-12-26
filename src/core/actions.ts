@@ -40,7 +40,8 @@ export async function launch(app: App, admin = false) {
 export async function activate(app: App, icon?: DOMRect) {
   const open = useRt.getState().picker;
   useRt.setState({ picker: null });
-  if (icon && open?.id === app.id) return;
+  // A preview opened by hovering isn't a choice yet, so the click still counts.
+  if (icon && open?.id === app.id && !open.hover) return;
   const wins = windowsOf(app, (await native.windows().catch(() => useRt.getState().running)) ?? []);
   if (!wins.length) return launch(app);
   if (icon && wins.length > 1) return useRt.setState({ running: await native.windows().catch(() => wins), picker: { id: app.id, x: icon.x + icon.width / 2, y: icon.y + icon.height / 2 }, control: false, search: false });

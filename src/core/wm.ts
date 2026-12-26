@@ -2,7 +2,7 @@
 import { create } from "zustand";
 import { clamp } from "./color";
 import { useRt } from "./runtime";
-import { update, useConfig } from "./store";
+import { pick, update, useConfig } from "./store";
 
 export type WinKind = "library" | "studio" | "settings" | "icon" | "app";
 export interface Rect4 { x: number; y: number; w: number; h: number }
@@ -19,12 +19,13 @@ export const SPEC: Record<WinKind, { title: string; w: number; h: number; minW: 
 interface WmState { wins: Win[]; active: string | null; aside: boolean; preview: Snap | null }
 export const useWm = create<WmState>(() => ({ wins: [], active: null, aside: false, preview: null }));
 const G = 10;
-/** Usable area in CSS pixels: the screen minus the taskbar. */
+/** Usable area in CSS pixels: the screen minus the taskbar and menu bar. */
 export function workArea(): Rect4 {
   const m = useRt.getState().metrics;
   const s = m?.scale ?? 1;
   const i = m?.insets ?? { top: 0, right: 0, bottom: 0, left: 0 };
-  return { x: i.left / s, y: i.top / s, w: window.innerWidth - (i.left + i.right) / s, h: window.innerHeight - (i.top + i.bottom) / s };
+  const b = pick(useConfig.getState(), "bar"), top = i.top / s + (b.on ? b.height + (b.look === "floating" ? 6 : 0) : 0);
+  return { x: i.left / s, y: top, w: window.innerWidth - (i.left + i.right) / s, h: window.innerHeight - top - i.bottom / s };
 }
 export function snapRect(s: Snap, a: Rect4): Rect4 {
   const [hw, hh] = [(a.w - G * 3) / 2, (a.h - G * 3) / 2];

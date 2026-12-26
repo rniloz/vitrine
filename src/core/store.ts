@@ -4,9 +4,9 @@ import { type Config, defaultsOf, parseConfig, SCHEMA, SECTION_IDS, type Section
 import { type Boot, errorText, native, type Profile } from "./native";
 import { toast, useRt } from "./runtime";
 
-export type DraftKeys = "appearance" | "dock" | "icons" | "wallpaper";
+export type DraftKeys = "appearance" | "dock" | "bar" | "icons" | "wallpaper";
 export type Draft = Pick<Config, DraftKeys>;
-export const DRAFT_KEYS: DraftKeys[] = ["appearance", "dock", "icons", "wallpaper"];
+export const DRAFT_KEYS: DraftKeys[] = ["appearance", "dock", "bar", "icons", "wallpaper"];
 
 interface ConfigState {
   profile: number;
@@ -87,5 +87,5 @@ export const revertDraft = () => {
   beginDraft();
 };
 export const defaultDraft = () =>
-  useConfig.setState((s) => ({ draft: s.draft && { appearance: { ...defaultsOf("appearance"), custom: s.draft.appearance.custom }, dock: { ...defaultsOf("dock"), items: s.draft.dock.items, seeded: true }, icons: { ...s.draft.icons, global: defaultsOf("icons").global }, wallpaper: defaultsOf("wallpaper") } }));
+  useConfig.setState((s) => ({ draft: s.draft && { appearance: { ...defaultsOf("appearance"), custom: s.draft.appearance.custom }, dock: { ...defaultsOf("dock"), items: s.draft.dock.items, seeded: true }, bar: defaultsOf("bar"), icons: { ...s.draft.icons, global: defaultsOf("icons").global }, wallpaper: defaultsOf("wallpaper") } }));
 export const ALL_SECTIONS = SECTION_IDS;
