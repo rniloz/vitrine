@@ -13,7 +13,9 @@ const colors = new Map<string, string>();
 /** The colour an app is known by: its most prominent vivid one, kept light
  *  enough to read on a dark tile. */
 async function mainColor(url: string): Promise<string> {
-  const img = await createImageBitmap(await (await fetch(url)).blob());
+  return colorOf(await createImageBitmap(await (await fetch(url)).blob()));
+}
+export function colorOf(img: ImageBitmap | HTMLImageElement): string {
   const x = new OffscreenCanvas(24, 24).getContext("2d")!;
   x.drawImage(img, 0, 0, 24, 24);
   const d = x.getImageData(0, 0, 24, 24).data, bins = new Map<number, [number, number, number, number]>();

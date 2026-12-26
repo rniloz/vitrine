@@ -20,11 +20,11 @@ export interface Wifi { on: boolean; ssid: string | null; signal: number | null;
 export interface Bluetooth { on: boolean; devices: string[] }
 export interface Battery { percent: number; charging: boolean; minutes: number | null }
 export interface Display { name: string; width: number; height: number; hz: number; primary: boolean }
-export interface NowPlaying { title: string; artist: string; app: string; playing: boolean; canNext: boolean; canPrev: boolean; art: string | null }
+export interface NowPlaying { title: string; artist: string; app: string; playing: boolean; canNext: boolean; canPrev: boolean; art: string | null; position: number | null; duration: number | null }
 export interface RecycleBin { items: number; bytes: number }
 export interface Status {
   volume: Cap<Volume>; brightness: Cap<Brightness>; wifi: Cap<Wifi>; bluetooth: Cap<Bluetooth>; battery: Cap<Battery>;
-  display: Cap<Display[]>; media: Cap<NowPlaying>; recycle: Cap<RecycleBin>; dark: boolean;
+  display: Cap<Display[]>; media: Cap<NowPlaying>; mediaInfo: Cap<NowPlaying>; recycle: Cap<RecycleBin>; dark: boolean;
 }
 /** `foreign`: another program draws the desktop, not Windows. */
 export interface DesktopPicture { path: string | null; foreign: boolean; color: string }
@@ -81,6 +81,8 @@ export const native = {
     return invoke<void>("live_glass", { on, channel });
   },
   liveSurfaces: (surfaces: { id: number; rect: Rect }[]) => invoke<void>("live_surfaces", { surfaces }),
+  switcherOptions: (o: { on: boolean; group: boolean; minimized: boolean }) => invoke<void>("switcher_options", o),
+  switcherPick: (index: number, go: boolean) => invoke<void>("switcher_pick", { index, go }),
   quit: () => invoke<void>("quit"),
   applyShortcuts: (bindings: Record<string, string>) => invoke<Record<string, string>>("shortcuts_apply", { bindings }),
   autostart: () => invoke<boolean>("autostart_get"),

@@ -106,6 +106,11 @@ export function windowsOf(app: App, running: RunningWindow[]): RunningWindow[] {
     const id = app.aumid.toLowerCase();
     const exact = running.filter((w) => w.aumid?.toLowerCase() === id);
     if (exact.length) return exact;
+    // Some Store apps open windows under a variant of their own id (Xbox: "...!Microsoft.Xbox.App" and "...AppL").
+    if (id.includes("!")) {
+      const variant = running.filter((w) => w.aumid?.toLowerCase().startsWith(id));
+      if (variant.length) return variant;
+    }
     if (id === "microsoft.windows.explorer") return running.filter((w) => stem(w.exe) === "explorer");
   }
   const path = (app.realPath ?? app.path)?.toLowerCase();

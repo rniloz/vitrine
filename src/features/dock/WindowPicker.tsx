@@ -9,18 +9,14 @@ import { native, type RunningWindow } from "@/core/native";
 import { type App, useRt } from "@/core/runtime";
 import { useSection } from "@/core/store";
 import { wake } from "@/core/surfaces";
+import { usePreview } from "@/core/usePreview";
 import { stepAside, workArea } from "@/core/wm";
 
 const close = () => useRt.setState({ picker: null });
 const refresh = () => native.windows().then((running) => useRt.setState({ running })).catch(() => {});
 
 function Card({ w }: { w: RunningWindow }) {
-  const [src, setSrc] = useState<string | null>(null);
-  useEffect(() => {
-    let live = true;
-    native.windowPreview(w.hwnd).then((s) => live && setSrc(s)).catch(() => {});
-    return () => { live = false; };
-  }, [w.hwnd, w.minimized]);
+  const src = usePreview(w.hwnd, w.minimized);
   return (
     <div className="pick">
       <button type="button" className="pick__open" title={w.title} aria-label={`${w.title}${w.minimized ? ", minimized" : ""}`} onClick={() => { close(); stepAside(); void attempt(native.windowAction(w.hwnd, "focus")); }}>

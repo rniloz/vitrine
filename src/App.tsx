@@ -4,11 +4,13 @@ import { useAssetPath, useTheme } from "./components/Glass";
 import { ContextMenu, DragLayer, Toasts } from "./components/Layers";
 import { UpdateCard } from "./components/UpdateCard";
 import { Calendar } from "./features/bar/Calendar";
+import { Island } from "./features/island/Island";
 import { MenuBar } from "./features/bar/MenuBar";
 import { ControlCenter } from "./features/control/ControlCenter";
 import { Dock, toggleLibrary } from "./features/dock/Dock";
 import { WindowPicker } from "./features/dock/WindowPicker";
 import { Search } from "./features/search/Search";
+import { Switcher } from "./features/switcher/Switcher";
 import { Windows } from "./features/windows/Windows";
 import { importApps, refreshImported, scanApps } from "./core/apps";
 import { measureTones, sceneOf } from "./core/backdrop";
@@ -211,7 +213,7 @@ export function App() {
   return (
     <MotionConfig reducedMotion={reduced ? "always" : "never"}>
       <Effects />
-      {ready && <><MenuBar /><Windows /><Dock /><WindowPicker /><ControlCenter /><Calendar /><Search /><UpdateCard /><ContextMenu /><Toasts /><DragLayer /></>}
+      {ready && <><MenuBar /><Windows /><Dock /><WindowPicker /><ControlCenter /><Calendar /><Search /><Island /><Switcher /><UpdateCard /><ContextMenu /><Toasts /><DragLayer /></>}
     </MotionConfig>
   );
 }

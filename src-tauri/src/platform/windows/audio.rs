@@ -32,3 +32,32 @@ pub fn set(level: Option<f32>, muted: Option<bool>) -> Result<()> {
         Ok(())
     })
 }
+
+/// Tells the UI when anything changes the volume: keys, other apps, headsets.
+pub fn watch(app: tauri::AppHandle) {
+    use tauri::Emitter;
+    use windows::Win32::System::Com::{CoInitializeEx, COINIT_MULTITHREADED};
+    std::thread::spawn(move || unsafe {
+        let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
+        let mut last: Option<(f32, bool)> = None;
+        let (mut dev, mut n) = (None, 0u32);
+        loop {
+            std::thread::sleep(std::time::Duration::from_millis(120));
+            // Look up the default device again now and then; it can change.
+            if n.is_multiple_of(16) || dev.is_none() {
+                dev = endpoint().ok().map(|(v, _)| v);
+            }
+            n = n.wrapping_add(1);
+            let Some(v) = &dev else { continue };
+            let (Ok(level), Ok(muted)) = (v.GetMasterVolumeLevelScalar(), v.GetMute()) else {
+                dev = None;
+                continue;
+            };
+            let now = (level, muted.as_bool());
+            if last.is_some_and(|l| (l.0 - now.0).abs() > 0.004 || l.1 != now.1) {
+                let _ = app.emit_to("overlay", "volume", serde_json::json!({ "level": now.0, "muted": now.1 }));
+            }
+            last = Some(now);
+        }
+    });
+}

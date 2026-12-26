@@ -1,4 +1,4 @@
-import { AppWindow, Blend, GalleryThumbnails, Image as ImageIcon, PaintBucket, PanelBottom, PanelTop, Shapes } from "lucide-react";
+import { AppWindow, ArrowRightLeft, Blend, GalleryThumbnails, Image as ImageIcon, PaintBucket, PanelBottom, PanelTop, RectangleEllipsis, Shapes } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useArtwork } from "@/components/AppIcon";
 import { Button, Toggle } from "@/components/controls";
@@ -10,13 +10,13 @@ import { activeTheme } from "@/core/theme";
 import { closeWindow } from "@/core/wm";
 import { StyleEditor } from "../icons/StyleEditor";
 import { ColorPage, DockPage, GlassPage, ThemePage } from "./pages";
-import { BarPage, InterfacePage } from "./interface";
+import { BarPage, InterfacePage, IslandPage, SwitcherPage } from "./interface";
 import { Preview } from "./Preview";
 import { WallpaperPage } from "./WallpaperPage";
 
 const PAGES = [
   { id: "themes", name: "Themes", icon: GalleryThumbnails }, { id: "colors", name: "Colors", icon: PaintBucket }, { id: "glass", name: "Glass", icon: Blend },
-  { id: "icons", name: "Icons", icon: Shapes }, { id: "dock", name: "Dock", icon: PanelBottom }, { id: "bar", name: "Menu bar", icon: PanelTop }, { id: "interface", name: "Interface", icon: AppWindow }, { id: "wallpaper", name: "Wallpaper", icon: ImageIcon },
+  { id: "icons", name: "Icons", icon: Shapes }, { id: "dock", name: "Dock", icon: PanelBottom }, { id: "bar", name: "Menu bar", icon: PanelTop }, { id: "island", name: "Island", icon: RectangleEllipsis }, { id: "switcher", name: "Alt+Tab", icon: ArrowRightLeft }, { id: "interface", name: "Interface", icon: AppWindow }, { id: "wallpaper", name: "Wallpaper", icon: ImageIcon },
 ] as const;
 
 /** Saves the draft and carries out the wallpaper change it implies. */
@@ -73,6 +73,8 @@ export default function Studio({ win, p }: { win: string; p: Record<string, stri
           {page === "icons" && <><p className="lead">Applies to every icon. Apps you styled on their own keep their look.</p><StyleEditor style={draft.icons.global} art={sample} onChange={(global) => editDraft("icons", { global })} /><OverrideList /></>}
           {page === "dock" && <DockPage d={draft.dock} />}
           {page === "bar" && <BarPage b={draft.bar} />}
+          {page === "island" && <IslandPage i={draft.island} />}
+          {page === "switcher" && <SwitcherPage s={draft.switcher} />}
           {page === "interface" && <InterfacePage a={draft.appearance} />}
           {page === "wallpaper" && <WallpaperPage w={draft.wallpaper} />}
         </div>

@@ -32,20 +32,38 @@ pub fn base64(b: &[u8]) -> String {
     }
     s
 }
-pub fn now_playing() -> Cap<NowPlaying> {
-    mta(|| {
+/// Players report the position only now and then, so time since is added.
+fn progress(s: &GlobalSystemMediaTransportControlsSession, playing: bool) -> Option<(f64, f64)> {
+    let t = s.GetTimelineProperties().ok()?;
+    let secs = |d: windows::Foundation::TimeSpan| d.Duration as f64 / 1e7;
+    let end = secs(t.EndTime().ok()?);
+    if end < 1.0 {
+        return None;
+    }
+    // Windows counts 100 ns steps from 1601.
+    let since = crate::db::now() as f64 / 1000.0 - (t.LastUpdatedTime().ok()?.UniversalTime as f64 / 1e7 - 11_644_473_600.0);
+    let at = secs(t.Position().ok()?) + if playing && (0.0..86_400.0).contains(&since) { since } else { 0.0 };
+    Some((at.clamp(0.0, end), end))
+}
+/// The cover picture is large, so frequent readers leave it out.
+pub fn now_playing(with_art: bool) -> Cap<NowPlaying> {
+    mta(move || {
         let Some(s) = session()? else { return Ok(Cap::no("Nothing is playing.")) };
         let p = s.TryGetMediaPropertiesAsync()?.join()?;
         let info = s.GetPlaybackInfo()?;
         let c = info.Controls()?;
+        let playing = info.PlaybackStatus()? == GlobalSystemMediaTransportControlsSessionPlaybackStatus::Playing;
+        let time = progress(&s, playing);
         Ok(Cap::ok(NowPlaying {
             title: p.Title()?.to_string(),
             artist: p.Artist()?.to_string(),
             app: s.SourceAppUserModelId()?.to_string(),
-            playing: info.PlaybackStatus()? == GlobalSystemMediaTransportControlsSessionPlaybackStatus::Playing,
+            playing,
+            position: time.map(|t| t.0),
+            duration: time.map(|t| t.1),
             can_next: c.IsNextEnabled()?,
             can_prev: c.IsPreviousEnabled()?,
-            art: p.Thumbnail().ok().and_then(|t| art(&t).ok().flatten()),
+            art: if with_art { p.Thumbnail().ok().and_then(|t| art(&t).ok().flatten()) } else { None },
         }))
     })
     .unwrap_or_else(|e| Cap::no(e.0))

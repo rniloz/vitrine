@@ -25,7 +25,7 @@ function vitrineMenu(e: React.MouseEvent) {
 }
 function useBarStatus(b: BarConfig) {
   const [st, setSt] = useState<Partial<Status>>({});
-  const parts = useMemo(() => [b.showVolume && "volume", b.showNetwork && "wifi", b.showNetwork && "bluetooth", b.showBattery && "battery", b.showMedia && "media"].filter(Boolean) as (keyof Status)[], [b.showVolume, b.showNetwork, b.showBattery, b.showMedia]);
+  const parts = useMemo(() => [b.showVolume && "volume", b.showNetwork && "wifi", b.showNetwork && "bluetooth", b.showBattery && "battery", b.showMedia && "mediaInfo"].filter(Boolean) as (keyof Status)[], [b.showVolume, b.showNetwork, b.showBattery, b.showMedia]);
   const read = useRef<() => void>(() => {});
   useEffect(() => {
     if (!parts.length) return;
@@ -52,7 +52,7 @@ function Content({ b }: { b: BarConfig }) {
   const app = useMemo(() => (front ? apps.find((a) => windowsOf(a, [front]).length) : undefined), [apps, front]);
   const { st, setSt, refresh } = useBarStatus(b);
   const now = useNow(b.seconds);
-  const v = st.volume?.value, bat = st.battery?.value, m = st.media?.value;
+  const v = st.volume?.value, bat = st.battery?.value, m = st.mediaInfo?.value;
   const Vol = !v || v.muted || v.level === 0 ? VolumeX : v.level < 0.5 ? Volume1 : Volume2;
   const Bat = !bat ? BatteryFull : bat.charging ? BatteryCharging : bat.percent > 70 ? BatteryFull : bat.percent > 25 ? BatteryMedium : BatteryLow;
   const text = [dateText(now, b), timeText(now, b)].filter(Boolean).join("  ");

@@ -127,6 +127,20 @@ const bar = obj({
   date: bool(true),
 });
 export type BarConfig = Infer<typeof bar>;
+/** The pill at the top centre that grows when something happens. */
+const island = obj({
+  on: bool(true),
+  look: oneOf("black", ["black", "glass", "accent"]),
+  idle: oneOf("pill", ["pill", "hidden"]),
+  open: oneOf("hover", ["hover", "click"]),
+  scale: num(1, 0.8, 1.5),
+  offset: num(8, 0, 60),
+  music: bool(true),
+  volume: bool(true),
+  devices: bool(true),
+  messages: bool(true),
+});
+export type IslandConfig = Infer<typeof island>;
 
 export const ICON_PRESETS = ["original", "dark", "clear", "tinted", "minimal", "monochrome", "liquid", "neon", "gradient", "frosted", "custom"] as const;
 export type IconPreset = (typeof ICON_PRESETS)[number];
@@ -256,7 +270,20 @@ const shortcuts = obj({
 export type ShortcutsConfig = Infer<typeof shortcuts>;
 const general = obj({ replaceTaskbar: bool(true), hideFullscreen: bool(true), updates: bool(true), skipVersion: str("", 30), monitor: opt(str("", 200)), welcomed: bool(false) });
 
-export const SCHEMA = { appearance, dock, bar, icons, library, wallpaper, control, windows, search, shortcuts, general };
+/** Vitrine's Alt+Tab. */
+const switcher = obj({
+  on: bool(true),
+  layout: oneOf("previews", ["previews", "icons", "list"]),
+  scale: num(1, 0.7, 1.5),
+  titles: bool(true),
+  group: bool(false),
+  minimized: bool(true),
+  dim: num(0.25, 0, 0.7),
+  place: oneOf("center", ["center", "top", "bottom"]),
+});
+export type SwitcherConfig = Infer<typeof switcher>;
+
+export const SCHEMA = { appearance, dock, bar, island, switcher, icons, library, wallpaper, control, windows, search, shortcuts, general };
 export type SectionId = keyof typeof SCHEMA;
 export type Config = { [K in SectionId]: Infer<(typeof SCHEMA)[K]> };
 export const SECTION_IDS = Object.keys(SCHEMA) as SectionId[];

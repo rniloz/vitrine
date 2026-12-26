@@ -22,7 +22,7 @@ Right-click the dock to show the Windows taskbar for 10 seconds, which is how yo
 
 Change them in Settings > Shortcuts. If another app already owns a combination, the page says so.
 
-If an app has several windows open, clicking its icon shows a preview of each so you can pick one. Minimized windows show their name only.
+If an app has several windows open, clicking its icon shows a preview of each so you can pick one. Minimized windows show the last picture Vitrine saw, or just their name.
 
 Resting the pointer on a running app shows its windows too.
 
@@ -32,6 +32,8 @@ Everything is in the Appearance Studio (Alt+Shift+S), with a live preview:
 
 - **Icons:** one-click colors, Default, Dark, Transparent or Tinted looks, and five shapes, for all apps or a single one.
 - **Menu bar:** an optional bar along the top with the current app, now playing, volume, network, battery and a clock with a calendar. It's off until you turn it on.
+- **Dynamic Island:** a pill at the top center that grows for music, volume changes, Bluetooth devices and Vitrine's messages. Rest the pointer on it for music controls. Choose its look, size and what it shows, or turn it off.
+- **Alt+Tab:** previews, icons or a list, with size, position, dimming, one entry per app, and minimized windows on or off. Full-screen apps, and apps running as administrator, keep the Windows switcher.
 - **Dock:** position, size, magnification, running marks, launch animation, hover previews and its own glass.
 - **Interface:** window buttons on the right or as colored buttons on the left, corner radius, font and text size.
 - **Colors:** the accent can follow your wallpaper by itself.
@@ -87,7 +89,7 @@ src/                      Interface (React, TypeScript)
     dnd.ts, spring.ts     Drag and drop, spring physics
     native.ts             The only file that calls Rust
   components/             Glass, icon tiles, controls, menus
-  features/               dock, bar, library, icons, studio, control, search, settings, windows
+  features/               dock, bar, island, switcher, library, icons, studio, control, search, settings, windows
   styles/                 Design tokens and one sheet per area
 src-tauri/src/            Native side (Rust)
   commands.rs             Everything the interface may ask for
@@ -105,6 +107,7 @@ tests/                    Unit tests
 | Installed apps, names, icons, launching | Shell Apps folder (the Start menu's own list), including Store and web apps |
 | Running apps, focus, minimize, close | Top-level windows matched by app identity, then by program |
 | File search | Windows Search index, with a time-limited scan of your personal folders if the index is off |
+| Alt+Tab | Low-level keyboard hook, active only while Vitrine is on screen |
 | Volume and mute | Core Audio |
 | Brightness | WMI for laptop panels, DDC/CI for monitors, verified by reading it back |
 | Wi-Fi and Bluetooth switches, connected devices | Windows.Devices.Radios, WLAN, device enumeration |
@@ -126,6 +129,8 @@ tests/                    Unit tests
 - **If a wallpaper program such as Wallpaper Engine is running**, a wallpaper set through Windows stays hidden behind it. Use the live layer.
 - **A slideshow or Spotlight wallpaper** comes back as its last picture when you restore the original.
 - **Vitrine windows live in the launcher's own layer.** They snap, stack and minimize among themselves and don't appear in Alt+Tab.
+- **The island can't show notifications from other apps.** Windows only gives those to Store-packaged apps.
+- **While a full-screen app is in front**, Vitrine stays hidden and Alt+Tab is the Windows one. From any other window, full-screen apps such as Xbox cloud gaming are in Vitrine's list.
 - **Tray icons** can't be shown in the dock, because Windows has no public API for them. Use the 10-second taskbar instead.
 - **With the dock on the left, right or top**, the strip of the hidden Windows taskbar stays empty.
 - **One display at a time.** Taskbars on other displays stay as they are. Choose which in Settings.
@@ -133,5 +138,7 @@ tests/                    Unit tests
 - **Windows only.** The native layer is isolated in `src-tauri/src/platform`, but macOS and Linux versions aren't written.
 
 ## Security
+
+The Alt+Tab hook only reacts to Tab, Alt, Esc, Delete and the arrow keys while you switch windows. It never stores or sends keys. Turn the switcher off in the Studio and Vitrine ignores all of them.
 
 Launching never goes through a command line interpreter. Paths must exist and have a known program type, links must use an allowed scheme, and arguments are passed separately. Running as administrator always goes through the Windows prompt. Imported profiles are checked for version, structure, size and image integrity before anything is saved; review custom commands and added apps in profiles you got from someone else. The only network request Vitrine makes is the update check, which reads the public release page and sends nothing about you or your PC.

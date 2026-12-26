@@ -73,6 +73,10 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     place(&w, None)?;
     platform::overlay::prepare(&w);
     platform::overlay::watch(app.handle().clone());
+    platform::audio::watch(app.handle().clone());
+    if let Ok(h) = w.hwnd() {
+        platform::switcher::start(app.handle().clone(), h.0 as isize);
+    }
 
     let item = |id: &str, text: &str| MenuItem::with_id(app, id, text, true, None::<&str>);
     let menu = Menu::with_items(
@@ -139,7 +143,7 @@ fn main() {
             apps_scan, apps_icons, app_import, app_launch, windows_list, window_preview, window_action, files_search, file_icon, open_target, reveal, system_action,
             history_add, history_list, history_clear, status, volume_set, brightness_set, radio_set, media_control, windows_dark_set,
             taskbar_peek, metrics, overlay_regions, overlay_options, overlay_focus, overlay_release_focus, overlay_ready, live_glass,
-            live_surfaces, quit, shortcuts_apply, autostart_get, autostart_set
+            live_surfaces, quit, shortcuts_apply, autostart_get, autostart_set, switcher_options, switcher_pick, switcher_test
         ])
         .build(tauri::generate_context!());
     match app {
