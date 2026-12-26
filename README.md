@@ -6,7 +6,7 @@ Built with Tauri 2, Rust, React and TypeScript. Settings live in SQLite.
 
 ## Install and start
 
-Download `Vitrine_1.0.0_x64-setup.exe` from Releases and run it. It installs for your user only and needs no admin rights. The installer isn't code-signed, so Windows SmartScreen may ask you to confirm it.
+Download the latest `Vitrine_..._x64-setup.exe` from [Releases](https://github.com/rniloz/vitrine/releases/latest) and run it. It installs for your user only and needs no admin rights. The installer isn't code-signed, so Windows SmartScreen may ask you to confirm it.
 
 The dock takes the place of the Windows taskbar on its screen, and maximized apps stop above it. The Windows taskbar comes back when you quit Vitrine, hide the dock, or if Vitrine crashes. No Windows setting is changed. To keep both, turn off Settings > General > Use the dock as the taskbar.
 
@@ -23,6 +23,22 @@ Right-click the dock to show the Windows taskbar for 10 seconds, which is how yo
 Change them in Settings > Shortcuts. If another app already owns a combination, the page says so.
 
 If an app has several windows open, clicking its icon shows a preview of each so you can pick one. Minimized windows show their name only.
+
+Resting the pointer on a running app shows its windows too.
+
+### Make it yours
+
+Everything is in the Appearance Studio (Alt+Shift+S), with a live preview:
+
+- **Icons:** one-click colors, Default, Dark, Transparent or Tinted looks, and five shapes, for all apps or a single one.
+- **Menu bar:** an optional bar along the top with the current app, now playing, volume, network, battery and a clock with a calendar. It's off until you turn it on.
+- **Dock:** position, size, magnification, running marks, launch animation, hover previews and its own glass.
+- **Interface:** window buttons on the right or as colored buttons on the left, corner radius, font and text size.
+- **Colors:** the accent can follow your wallpaper by itself.
+
+### Updates
+
+Vitrine asks GitHub for the latest release every few hours and shows a notification when there is one. It never downloads or installs by itself. Turn this off in Settings > About.
 
 Useful things to try: right-click an app and choose Customize icon, drop a program from Explorer onto the dock, drop one app onto another in the library to make a folder, drag a window to a screen edge to snap it.
 
@@ -71,7 +87,7 @@ src/                      Interface (React, TypeScript)
     dnd.ts, spring.ts     Drag and drop, spring physics
     native.ts             The only file that calls Rust
   components/             Glass, icon tiles, controls, menus
-  features/               dock, library, icons, studio, control, search, settings, windows
+  features/               dock, bar, library, icons, studio, control, search, settings, windows
   styles/                 Design tokens and one sheet per area
 src-tauri/src/            Native side (Rust)
   commands.rs             Everything the interface may ask for
@@ -118,4 +134,4 @@ tests/                    Unit tests
 
 ## Security
 
-Launching never goes through a command line interpreter. Paths must exist and have a known program type, links must use an allowed scheme, and arguments are passed separately. Running as administrator always goes through the Windows prompt. Imported profiles are checked for version, structure, size and image integrity before anything is saved; review custom commands and added apps in profiles you got from someone else. Vitrine makes no network requests of its own.
+Launching never goes through a command line interpreter. Paths must exist and have a known program type, links must use an allowed scheme, and arguments are passed separately. Running as administrator always goes through the Windows prompt. Imported profiles are checked for version, structure, size and image integrity before anything is saved; review custom commands and added apps in profiles you got from someone else. The only network request Vitrine makes is the update check, which reads the public release page and sends nothing about you or your PC.

@@ -201,6 +201,13 @@ pub fn taskbar_insets(m: RECT) -> Insets {
     }
     out
 }
+/// An app bar needs a window of its own, and the overlay already stands for
+/// the dock. This hidden one stands for the menu bar.
+pub fn menu_bar_window() -> Option<HWND> {
+    static H: std::sync::OnceLock<isize> = std::sync::OnceLock::new();
+    let h = *H.get_or_init(|| unsafe { CreateWindowExW(WS_EX_TOOLWINDOW, w!("STATIC"), PCWSTR::null(), WS_POPUP, 0, 0, 0, 0, None, None, None, None).map(|h| h.0 as isize).unwrap_or(0) });
+    (h != 0).then_some(HWND(h as _))
+}
 /// Registers (or clears) an app bar so maximised windows leave room for the dock.
 pub fn reserve(hwnd: HWND, m: RECT, edge: &str, px: i32) {
     unsafe {

@@ -373,8 +373,9 @@ pub fn overlay_regions(o: S<Overlay>, regions: Vec<Rect>, capture_all: bool) {
     }
     o.capture_all.store(capture_all, Relaxed);
 }
+#[allow(clippy::too_many_arguments)]
 #[tauri::command]
-pub fn overlay_options(app: AppHandle, o: S<Overlay>, hide_fullscreen: bool, replace_taskbar: bool, monitor: Option<String>, reserve_edge: String, reserve_px: i32) -> Result<()> {
+pub fn overlay_options(app: AppHandle, o: S<Overlay>, hide_fullscreen: bool, replace_taskbar: bool, monitor: Option<String>, reserve_edge: String, reserve_px: i32, bar_px: i32) -> Result<()> {
     o.hide_fullscreen.store(hide_fullscreen, Relaxed);
     if replace_taskbar {
         crate::spawn_taskbar_guard();
@@ -387,6 +388,9 @@ pub fn overlay_options(app: AppHandle, o: S<Overlay>, hide_fullscreen: bool, rep
         // Windows still keeps the hidden taskbar's strip free; only add the rest.
         let kept = if replace_taskbar { os::shell::taskbar_reservation(m, &reserve_edge) } else { 0 };
         os::shell::reserve(h, m, &reserve_edge, (reserve_px - kept).clamp(0, 400));
+        if let Some(b) = os::shell::menu_bar_window() {
+            os::shell::reserve(b, m, "top", bar_px.clamp(0, 120));
+        }
     }
     Ok(())
 }

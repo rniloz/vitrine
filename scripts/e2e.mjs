@@ -200,6 +200,17 @@ try {
     for (const w of await running()) await inv("window_action", { hwnd: w.hwnd, action: "close" });
     await until(async () => !(await running()).length, "all closed");
   });
+  await test("previews windows on hover and hides them again", async () => {
+    await right(await c.at(dockItem("Glyph Map"))); await menu("Open");
+    await until(() => c.js(`!!document.querySelector('${dockItem("Glyph Map")} .dock__dots')`), "running", 9000);
+    await c.mouse("mouseMoved", 900, 300); await sleep(300);
+    const p = await c.at(dockItem("Glyph Map")); await c.mouse("mouseMoved", p.x, p.y);
+    await until(() => c.js(`document.querySelectorAll(".pick").length === 1`), "preview on hover", 3000);
+    await c.mouse("mouseMoved", 900, 300);
+    await until(() => c.js(`!document.querySelector(".pick")`), "preview gone", 2000);
+    for (const w of await running()) await inv("window_action", { hwnd: w.hwnd, action: "close" });
+    await until(async () => !(await running()).length, "closed");
+  });
   await test("blocks unsafe launch targets", async () => {
     for (const t of ["javascript:alert(1)", "file:///C:/Windows", "C:\\Windows\\..\\x.exe", "shell:startup"]) ok(await inv("open_target", { target: t }).then(() => false, () => true), t);
     ok(await inv("app_launch", { target: { id: "x", aumid: null, path: "C:\\Windows\\win.ini", args: null } }).then(() => false, () => true), "ini file");
@@ -239,7 +250,7 @@ try {
     await sleep(500);
     await right(await c.at(dockItem("Glyph Map"))); await menu("Customize icon");
     await until(() => c.js(`!!document.querySelector(".iconed")`), "editor"); await sleep(300);
-    await c.click(`(document.querySelectorAll(".iconed .presets button")[4])`);
+    await c.click(`([...document.querySelectorAll(".iconed .presets button")].find((b) => b.textContent === "Neon"))`);
     await c.click(btn("Apply")); await sleep(500);
     const dock = await styleOf(`${dockItem("Glyph Map")} .ico`);
     ok(dock[0].includes("12 13 20"), `dock ${dock}`);
@@ -264,10 +275,44 @@ try {
   await test("applies a global icon style but keeps individual ones", async () => {
     const mine = await styleOf(`${dockItem("Glyph Map")} .ico`);
     await openStudio("Icons");
-    await c.click(`(document.querySelectorAll(".studio .presets button")[3])`); await c.click(btn("Apply"));
+    await c.click(`([...document.querySelectorAll(".studio .presets button")].find((b) => b.textContent === "Liquid Glass"))`); await c.click(btn("Apply"));
     await until(async () => (await saved("icons")).global.preset === "liquid", "global style");
     same(await styleOf(`${dockItem("Glyph Map")} .ico`), mine, "override");
     ok((await c.js(`[...document.querySelectorAll('.dock__item[data-kind="app"] .ico')].filter((i) => i.style.getPropertyValue("--plate").includes("246 247 251")).length`)) > 2, "others changed");
+  });
+  const others = (v) => c.js(`[...document.querySelectorAll('.dock__item[data-kind="app"] .ico')].slice(1, 6).map((i) => i.style.getPropertyValue(${JSON.stringify(v)}))`);
+  await test("recolors every icon in one click, then goes dark", async () => {
+    await openStudio("Icons");
+    await c.click('.swatches [aria-label="Green"]'); await sleep(300);
+    ok((await others("--plate")).every((p) => p.includes("linear-gradient") && p === p.replace("246 247 251", "")), "green plates");
+    same(new Set(await others("--logo")).size, 1, "one shared logo color");
+    await c.click(`([...document.querySelectorAll(".looks button")].find((b) => b.textContent === "Dark"))`);
+    await until(async () => new Set(await others("--logo")).size > 2, "each app's own color on dark tiles");
+    if (shots) await c.shot(join(shots, "icons-dark.png"));
+    await c.click(btn("Circle", "[role=radio]")); await sleep(200);
+    ok((await others("--ir")).every((r) => r === "50%"), "round icons");
+    await c.click(btn("Reset")); await sleep(200);
+  });
+  await test("adds a menu bar with a working calendar", async () => {
+    await openStudio("Menu bar"); await c.click('[role=switch][aria-label="Show the menu bar"]'); await sleep(500);
+    await c.click(btn("24-hour", "[role=radio]")); await c.click(btn("Apply"));
+    await until(async () => (await saved("bar"))?.on && (await saved("bar")).hours === "24", "saved bar");
+    const r = await c.at(".bar"); ok(r.t === 0 && r.h === 30 && r.w > 1000, JSON.stringify(r));
+    await until(() => c.js(`document.querySelector('.bar [aria-label="Mute"], .bar [aria-label="Unmute"]') !== null`), "volume in the bar", 6000);
+    await c.click(".bar__clock"); await until(() => c.js(`document.querySelectorAll(".cal [data-today]").length === 1`), "today marked");
+    const month = await c.js(`document.querySelector(".cal h3").textContent`); await c.click(btn("Next month")); ok((await c.js(`document.querySelector(".cal h3").textContent`)) !== month, "month changes");
+    await sleep(300); if (shots) await c.shot(join(shots, "bar-calendar.png"));
+    await c.key("Escape"); await sleep(250); ok(!(await c.js(`!!document.querySelector(".cal")`)), "calendar closed");
+  });
+  await test("moves the window buttons and changes the font", async () => {
+    await openStudio("Interface"); await c.click(btn("Left, colored", "[role=radio]")); await sleep(300);
+    const [x, close] = await c.js(`(() => { const w = document.querySelector(".win:has(.studio)").getBoundingClientRect(), b = document.querySelector(".win:has(.studio) .win__close").getBoundingClientRect(); return [w.x, b.x]; })()`);
+    ok(close - x < 40, "close button on the left");
+    same(await c.js(`[...document.querySelectorAll(".win:has(.studio) .win__buttons button")].sort((a, b) => a.getBoundingClientRect().x - b.getBoundingClientRect().x).map((b) => b.getAttribute("aria-label"))`), ["Close", "Minimize", "Maximize"], "button order");
+    await c.click('.select[aria-label="Font"]'); await menu("Georgia"); await sleep(150);
+    ok((await c.js(`getComputedStyle(document.body).fontFamily`)).startsWith("Georgia"), "font");
+    if (shots) await c.shot(join(shots, "interface.png"));
+    await c.click(btn("Reset")); await sleep(200);
   });
   await test("previews live, and Cancel puts everything back", async () => {
     await openStudio("Glass");
@@ -293,7 +338,7 @@ try {
     await openStudio("Dock"); await c.click(btn(edge, "[role=radio]")); await c.click(btn("Apply")); await sleep(550);
     same((await saved("dock")).edge, edge.toLowerCase(), "saved edge");
     const r = await c.at(".dock__pill"), [W, H] = await c.js(`[innerWidth, innerHeight]`);
-    const near = { Left: r.l < 40, Top: r.t < 40, Right: r.l + r.w > W - 40, Bottom: r.t + r.h > H - 120 }[edge];
+    const near = { Left: r.l < 40, Top: r.t < 80, Right: r.l + r.w > W - 40, Bottom: r.t + r.h > H - 120 }[edge];
     ok(near && (edge === "Left" || edge === "Right" ? r.h > r.w : r.w > r.h) && r.l >= 0 && r.t >= 0 && r.l + r.w <= W && r.t + r.h <= H, JSON.stringify(r));
     if (shots) await c.shot(join(shots, `dock-${edge.toLowerCase()}.png`));
   });
@@ -364,6 +409,26 @@ try {
     await until(async () => { const p = (await saved("control")).panels; return p.find((x) => x.id === "bluetooth").size === "l" && !p.find((x) => x.id === "display").visible; }, "saved panels");
     if (shots) await c.shot(join(shots, "control.png"));
     await c.key("Escape"); await sleep(250); ok(!(await c.js(`!!document.querySelector(".cc")`)), "closed with Escape");
+  });
+
+  console.log("Updates");
+  await test("announces a newer release and can skip it", async () => {
+    let tag = "v99.0.0";
+    c.on("Fetch.requestPaused", (p) => void c.send("Fetch.fulfillRequest", { requestId: p.requestId, responseCode: 200, responseHeaders: [{ name: "Access-Control-Allow-Origin", value: "*" }, { name: "Content-Type", value: "application/json" }], body: Buffer.from(JSON.stringify({ tag_name: tag, body: "Notes", assets: [{ browser_download_url: `https://github.com/rniloz/vitrine/releases/download/${tag}/Vitrine_x64-setup.exe` }] })).toString("base64") }));
+    await c.send("Fetch.enable", { patterns: [{ urlPattern: "https://api.github.com/*" }] });
+    await inv("plugin:event|emit", { event: "hotkey", payload: "settings" }); await until(() => c.js(`!!document.querySelector(".settings")`), "settings"); await c.click(btn("About"));
+    await c.click(btn("Check for updates"));
+    await until(() => c.js(`document.querySelector(".update")?.textContent.includes("99.0.0")`), "notification", 6000);
+    await sleep(400); if (shots) await c.shot(join(shots, "update.png"));
+    await c.click(btn("Skip this version")); await until(async () => (await saved("general")).skipVersion === "99.0.0", "skipped"); await sleep(300);
+    ok(!(await c.js(`!!document.querySelector(".update")`)), "card closed");
+    tag = "v0.9.0"; await c.click(btn("Check for updates")); await until(() => c.js(`document.querySelector(".settings").textContent.includes("You have the latest version")`), "up to date");
+    ok(!(await c.js(`!!document.querySelector(".update")`)), "no card for an older release");
+    await c.send("Fetch.disable"); await closeWin(".settings");
+  });
+  await test("understands the real GitHub release", async () => {
+    const r = await c.js(`fetch("https://api.github.com/repos/rniloz/vitrine/releases/latest").then((r) => r.json()).then((j) => [j.tag_name, j.assets.map((a) => a.browser_download_url)])`);
+    ok(/^v\d+\.\d+\.\d+$/.test(r[0]) && r[1].some((u) => u.startsWith("https://github.com/rniloz/vitrine/releases/download/") && u.endsWith("-setup.exe")), JSON.stringify(r));
   });
 
   console.log("Profiles and persistence");

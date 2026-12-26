@@ -9,7 +9,7 @@ import { resolveStyle } from "@/core/iconStyle";
 import { useRt } from "@/core/runtime";
 import type { Draft } from "@/core/store";
 import { useConfig } from "@/core/store";
-import { activeTheme, css, dockVars, themeVars } from "@/core/theme";
+import { css, dockVars, shownTheme, themeVars } from "@/core/theme";
 import { useBackdropImage } from "@/core/useBackdrop";
 
 function MiniIcon({ id, size, icons }: { id: string; size: number; icons: IconsConfig }) {
@@ -31,7 +31,8 @@ export function Preview({ draft }: { draft: Draft }) {
     ro.observe(box.current!);
     return () => ro.disconnect();
   }, []);
-  const t = activeTheme(draft.appearance, dark), d = draft.dock;
+  const palette = useRt((s) => s.palette);
+  const t = shownTheme(draft.appearance, dark, palette), d = draft.dock;
   const scene = sceneOf(draft.wallpaper, system, assetPath, true);
   const wall = useBackdropImage(scene, t.glass.blur, t.glass.saturation, W, H);
   const ids = useMemo(() => (items.length ? items : apps.slice(0, 7).map((a) => a.id)).slice(0, 8), [items, apps]);

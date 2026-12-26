@@ -43,6 +43,7 @@ function Frame({ w }: { w: Win }) {
   const aside = useWm((s) => s.aside);
   const el = useRef<HTMLDivElement>(null);
   const spec = SPEC[w.kind];
+  const look = useSection("appearance");
   const shown = !w.minimized && !aside;
 
   const drag = (e: React.PointerEvent) => {
@@ -101,8 +102,8 @@ function Frame({ w }: { w: Win }) {
       <motion.div className="win__in" initial={{ scale: 0.92, opacity: 0, y: 14 }} exit={{ scale: 0.94, opacity: 0, transition: { duration: 0.15 } }}
         animate={w.minimized ? { ...down, transitionEnd: { visibility: "hidden" } } : aside ? { scale: 0.98, opacity: 0, y: 0, transitionEnd: { visibility: "hidden" } } : { scale: 1, opacity: 1, y: 0, visibility: "visible" }}
         transition={{ type: "spring", stiffness: 380, damping: 34, opacity: { duration: 0.18 } }}>
-        <Glass hit={shown} radius={w.snap === "max" ? 14 : 24} solid="pane" className="win__glass" role="dialog" aria-label={spec.title}>
-          <header className="win__bar" onPointerDown={drag} onDoubleClick={(e) => { if (!(e.target as HTMLElement).closest("button")) toggleMax(w.id); }}
+        <Glass hit={shown} radius={w.snap === "max" ? Math.min(14, look.winRadius) : look.winRadius} solid="pane" className="win__glass" role="dialog" aria-label={spec.title}>
+          <header className="win__bar" data-buttons={look.buttons} onPointerDown={drag} onDoubleClick={(e) => { if (!(e.target as HTMLElement).closest("button")) toggleMax(w.id); }}
             onContextMenu={(e) => { e.preventDefault(); openMenu(e.clientX, e.clientY, [...SNAPS.map((s) => ({ label: s.label, checked: w.snap === s.id, run: () => applySnap(w.id, w.snap === s.id ? null : s.id) })), { label: "", separator: true }, { label: "Minimize", run: () => minimizeWindow(w.id) }, { label: "Close", run: () => closeWindow(w.id) }], "Window"); }}>
             <h2>{spec.title}</h2>
             <div className="win__buttons">

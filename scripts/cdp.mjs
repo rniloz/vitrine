@@ -11,10 +11,11 @@ export async function connect(port = 9333, match = (u) => !u.includes("#stage"),
   const ws = new WebSocket(page.webSocketDebuggerUrl);
   await new Promise((ok, no) => { ws.onopen = ok; ws.onerror = no; });
   let id = 0;
-  const wait = new Map(), errors = [];
+  const wait = new Map(), errors = [], hooks = new Map();
   ws.onmessage = (m) => {
     const d = JSON.parse(m.data);
     if (d.id) { const w = wait.get(d.id); wait.delete(d.id); if (d.error) w.no(new Error(d.error.message)); else w.ok(d.result); }
+    else if (hooks.has(d.method)) hooks.get(d.method)(d.params);
     else if (d.method === "Runtime.exceptionThrown") errors.push(d.params.exceptionDetails.exception?.description ?? d.params.exceptionDetails.text);
     else if (d.method === "Runtime.consoleAPICalled" && d.params.type === "error") errors.push(d.params.args.map((a) => a.value ?? a.description).join(" "));
     else if (d.method === "Log.entryAdded" && d.params.entry.level === "error") errors.push(`${d.params.entry.text} ${d.params.entry.url ?? ""}`);
@@ -57,5 +58,6 @@ export async function connect(port = 9333, match = (u) => !u.includes("#stage"),
     const r = await send("Page.captureScreenshot", { format: "png", clip: clip && { scale: 1, ...clip } });
     writeFileSync(file, Buffer.from(r.data, "base64"));
   };
-  return { send, js, mouse, at, text, click, drag, key, type, shot, errors, close: () => ws.close() };
+  const on = (method, f) => hooks.set(method, f);
+  return { on, send, js, mouse, at, text, click, drag, key, type, shot, errors, close: () => ws.close() };
 }

@@ -151,6 +151,9 @@ fn main() {
                 if let Some(h) = app.get_webview_window("overlay").and_then(|w| w.hwnd().ok()) {
                     platform::shell::reserve(h, Default::default(), "bottom", 0);
                 }
+                if let Some(b) = platform::shell::menu_bar_window() {
+                    platform::shell::reserve(b, Default::default(), "top", 0);
+                }
             }
         }),
         Err(e) => eprintln!("Vitrine couldn't start: {e}"),

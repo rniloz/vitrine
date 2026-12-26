@@ -6,6 +6,7 @@ import { type CustomCommand, defaultsOf, SHORTCUT_ACTIONS, type ShortcutAction, 
 import { native, type Profile, type Status } from "@/core/native";
 import { toast, useRt } from "@/core/runtime";
 import { applyBoot, flushAll, switchProfile, update, useConfig, useSection } from "@/core/store";
+import { checkForUpdates } from "@/core/updates";
 import { comboFrom, comboLabel, comboProblem } from "./shortcuts";
 
 const PAGES = [
@@ -178,11 +179,15 @@ function System() {
 }
 function About() {
   const dir = useRt((s) => s.dataDir);
+  const g = useSection("general");
   const [version, setVersion] = useState("");
+  const [state, setState] = useState("");
+  const [busy, setBusy] = useState(false);
+  const check = () => { setBusy(true); return checkForUpdates(true).then(setState).catch(() => setState("GitHub can't be reached. Check your connection.")).finally(() => setBusy(false)); };
   useEffect(() => { void import("@tauri-apps/api/app").then((m) => m.getVersion()).then(setVersion).catch(() => {}); }, []);
   return (
     <>
-      <Group title="Vitrine"><Row label="Version"><span>{version}</span></Row><Row label="Your data" hint={dir}><Button onClick={() => void attempt(native.open(dir))}>Open folder</Button></Row><Row label="Icons" hint="Interface and library glyphs"><span>Lucide, ISC license</span></Row></Group>
+      <Group title="Vitrine"><Row label="Version" hint={state}><span>{version}</span><Button disabled={busy} onClick={() => void check()}>{busy ? "Checking" : "Check for updates"}</Button></Row><Row label="Tell me about new versions" hint="Asks GitHub every few hours. Sends nothing about you or this PC."><Toggle label="Tell me about new versions" on={g.updates} onChange={(updates) => update("general", { updates })} /></Row><Row label="Your data" hint={dir}><Button onClick={() => void attempt(native.open(dir))}>Open folder</Button></Row><Row label="Icons" hint="Interface and library glyphs"><span>Lucide, ISC license</span></Row></Group>
       <Button kind="danger" onClick={() => void flushAll().then(() => native.quit())}>Quit Vitrine</Button>
     </>
   );

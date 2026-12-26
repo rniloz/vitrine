@@ -53,6 +53,11 @@ export const THEMES: Theme[] = [
 ];
 export const themeById = (id: string) => THEMES.find((t) => t.id === id);
 
+export const FONTS = ["default", "bahnschrift", "calibri", "candara", "georgia", "cascadia"] as const;
+export const FONT_STACKS: Record<(typeof FONTS)[number], { name: string; css: string | null }> = {
+  default: { name: "Windows default", css: null }, bahnschrift: { name: "Bahnschrift", css: "Bahnschrift" }, calibri: { name: "Calibri", css: "Calibri" },
+  candara: { name: "Candara", css: "Candara" }, georgia: { name: "Georgia", css: "Georgia" }, cascadia: { name: "Cascadia Mono", css: "'Cascadia Mono', Consolas" },
+};
 const appearance = obj({
   mode: oneOf("auto", ["light", "dark", "auto"]),
   light: (v: unknown) => theme(v ?? THEMES[0]),
@@ -61,6 +66,11 @@ const appearance = obj({
   /** Glass blurs whatever is behind it, not only the wallpaper. */
   blurBehind: bool(false),
   motion: oneOf("system", ["system", "full", "reduced"]),
+  autoAccent: bool(false),
+  font: oneOf("default", FONTS),
+  textSize: num(1, 0.85, 1.25),
+  buttons: oneOf("right", ["right", "left"]),
+  winRadius: num(24, 0, 40),
 });
 export type Appearance = Infer<typeof appearance>;
 
@@ -77,6 +87,9 @@ const dock = obj({
   magnify: num(1.5, 1, 2.4),
   autoHide: bool(false),
   indicators: bool(true),
+  indicatorStyle: oneOf("dot", ["dot", "bar", "glow"]),
+  launchEffect: oneOf("bounce", ["bounce", "pulse", "none"]),
+  hoverPreview: bool(true),
   labels: bool(true),
   reserve: bool(false),
   showStart: bool(true),
@@ -94,8 +107,28 @@ const dock = obj({
   seeded: bool(false),
 });
 export type DockConfig = Infer<typeof dock>;
+/** The optional menu bar along the top, and the clock format used everywhere. */
+const bar = obj({
+  on: bool(false),
+  look: oneOf("clear", ["clear", "glass", "floating"]),
+  height: num(30, 24, 44),
+  reserve: bool(true),
+  showApp: bool(true),
+  showMedia: bool(true),
+  showNetwork: bool(true),
+  showVolume: bool(true),
+  showBattery: bool(true),
+  showSearch: bool(true),
+  showControl: bool(true),
+  showClock: bool(true),
+  hours: oneOf("system", ["system", "12", "24"]),
+  seconds: bool(false),
+  weekday: bool(true),
+  date: bool(true),
+});
+export type BarConfig = Infer<typeof bar>;
 
-export const ICON_PRESETS = ["original", "minimal", "monochrome", "liquid", "neon", "gradient", "frosted", "custom"] as const;
+export const ICON_PRESETS = ["original", "dark", "clear", "tinted", "minimal", "monochrome", "liquid", "neon", "gradient", "frosted", "custom"] as const;
 export type IconPreset = (typeof ICON_PRESETS)[number];
 const styleShape = {
   preset: oneOf("original", ICON_PRESETS),
@@ -107,6 +140,8 @@ const styleShape = {
   bgAngle: num(160, 0, 360),
   glass: num(0, 0, 1),
   logo: color("#ffffff"),
+  /** Colours the logo with the app's own main colour. */
+  logoAuto: bool(false),
   tint: color("#e4604e"),
   tintAmount: num(0, 0, 1),
   mono: bool(false),
@@ -219,9 +254,9 @@ const shortcuts = obj({
   dock: str("Alt+Shift+KeyD", 60),
 });
 export type ShortcutsConfig = Infer<typeof shortcuts>;
-const general = obj({ replaceTaskbar: bool(true), hideFullscreen: bool(true), monitor: opt(str("", 200)), welcomed: bool(false) });
+const general = obj({ replaceTaskbar: bool(true), hideFullscreen: bool(true), updates: bool(true), skipVersion: str("", 30), monitor: opt(str("", 200)), welcomed: bool(false) });
 
-export const SCHEMA = { appearance, dock, icons, library, wallpaper, control, windows, search, shortcuts, general };
+export const SCHEMA = { appearance, dock, bar, icons, library, wallpaper, control, windows, search, shortcuts, general };
 export type SectionId = keyof typeof SCHEMA;
 export type Config = { [K in SectionId]: Infer<(typeof SCHEMA)[K]> };
 export const SECTION_IDS = Object.keys(SCHEMA) as SectionId[];

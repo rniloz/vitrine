@@ -7,7 +7,9 @@ import { importApps, windowsOf } from "@/core/apps";
 import { startDrag, useDnd, wasDragged } from "@/core/dnd";
 import { toneAt } from "@/core/backdrop";
 import { contrast, mix, onColor } from "@/core/color";
+import { dateText, timeText, useNow } from "@/core/clock";
 import { native } from "@/core/native";
+import { toggleCalendar } from "../bar/Calendar";
 import { openMenu, useRt } from "@/core/runtime";
 import { magnify, spring, type Spring, step } from "@/core/spring";
 import { flushAll, update, useSection } from "@/core/store";
@@ -19,18 +21,10 @@ interface Item { key: string; kind: "app" | "tool" | "sep" | "clock"; label: str
 interface Phys { size: Spring; pos: Spring; seen: boolean }
 
 function Clock({ vertical }: { vertical: boolean }) {
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    let t: ReturnType<typeof setTimeout>;
-    const beat = () => {
-      setNow(new Date());
-      t = setTimeout(beat, 60_050 - (Date.now() % 60_000));
-    };
-    t = setTimeout(beat, 60_050 - (Date.now() % 60_000));
-    return () => clearTimeout(t);
-  }, []);
-  const time = now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-  return <span className="clock"><b>{time}</b><small>{now.toLocaleDateString([], vertical ? { day: "numeric", month: "short" } : { weekday: "short", day: "numeric", month: "short" })}</small></span>;
+  const f = useSection("bar");
+  const now = useNow(f.seconds);
+  const date = dateText(now, f, vertical);
+  return <span className="clock"><b>{timeText(now, f)}</b>{date && <small>{date}</small>}</span>;
 }
 const Tool = ({ icon: Icon }: { icon: typeof Search }) => <span className="dock__tool"><Icon size="46%" strokeWidth={1.9} /></span>;
 
@@ -41,7 +35,8 @@ export function Dock() {
   const running = useRt((s) => s.running);
   const launching = useRt((s) => s.launching);
   const forcedHidden = useRt((s) => s.dockHidden);
-  const busy = useRt((s) => !!s.menu || !!s.picker || s.control || s.search);
+  const busy = useRt((s) => !!s.menu || !!s.picker || s.control || s.search || !!s.calendar);
+  useSection("bar"); // its height moves the dock
   const bin = useBin(d.showBin);
   useRt((s) => s.metrics);
   const wins = useWm((s) => s.wins);
@@ -74,12 +69,12 @@ export function Dock() {
     if (out.length > start && start) out.splice(start, 0, { key: "sep-apps", kind: "sep", label: "" });
     const min = wins.filter((w) => w.minimized && w.kind !== "library");
     if (d.showControl || d.showBin || d.showClock || min.length) out.push({ key: "sep-end", kind: "sep", label: "" });
-    if (d.showControl) tool("control", "Control Center", SlidersHorizontal, () => useRt.setState((s) => ({ control: !s.control, search: false })));
+    if (d.showControl) tool("control", "Control Center", SlidersHorizontal, () => useRt.setState((s) => ({ control: !s.control, controlTop: false, search: false, calendar: null })));
     if (d.showBin) tool("bin", bin.items ? `Recycle Bin, ${bin.items} item${bin.items === 1 ? "" : "s"}` : "Recycle Bin", Trash2, () => void attempt(native.action("recycle-open")), (e) => openMenu(e.clientX, e.clientY, [
       { label: "Open", run: () => void attempt(native.action("recycle-open")) },
       { label: "Empty Recycle Bin", icon: Trash2, danger: true, disabled: !bin.items, note: "Windows asks first", run: () => void native.action("recycle-empty").catch(() => {}).then(bin.refresh) },
     ], "Recycle Bin"));
-    if (d.showClock) out.push({ key: "clock", kind: "clock", label: "", body: <Clock vertical={vertical} />, open: () => useRt.setState((s) => ({ control: !s.control, search: false })), menu: (e) => openMenu(e.clientX, e.clientY, [
+    if (d.showClock) out.push({ key: "clock", kind: "clock", label: "", body: <Clock vertical={vertical} />, open: (e) => toggleCalendar(e.currentTarget.getBoundingClientRect()), menu: (e) => openMenu(e.clientX, e.clientY, [
       { label: "Notifications and calendar", run: () => void attempt(native.action("notifications")) },
       { label: "Windows quick settings", run: () => void attempt(native.action("quick-settings")) },
       { label: "Show tray icons for 10 seconds", run: () => void attempt(native.peekTaskbar(10)) },
@@ -241,11 +236,23 @@ export function Dock() {
   // Keep the theme ink while it reads well; otherwise switch to black or white.
   const ink = under && contrast(under, theme.icon) < 3.2 ? onColor(under) : theme.icon;
 
-  const label = flow.find((i) => i.key === hover)?.label;
+  // Resting on a running app shows its windows, like the taskbar does.
+  const hoverItem = flow.find((i) => i.key === hover);
+  const peekId = d.hoverPreview && !drag && hoverItem?.dots ? hoverItem.id : undefined;
+  useEffect(() => {
+    if (!peekId) return;
+    const t = setTimeout(() => {
+      const s = useRt.getState(), r = nodes.current.get(peekId)?.getBoundingClientRect();
+      if (r && !s.menu && !s.control && !s.search && !s.calendar && (!s.picker || s.picker.hover)) useRt.setState({ picker: { id: peekId, x: r.x + r.width / 2, y: r.y + r.height / 2, hover: true } });
+    }, 550);
+    return () => clearTimeout(t);
+  }, [peekId]);
+  const picking = useRt((s) => !!s.picker);
+  const label = picking ? undefined : hoverItem?.label;
   return (
     <>
       {d.autoHide && hidden && !forcedHidden && <div data-hit className={`dock__strip dock__strip--${d.edge}`} onPointerEnter={() => { clearTimeout(leaveTimer.current); setInside(true); }} />}
-      <div ref={root} className="dock" data-edge={d.edge} style={{ ...css(dockVars(d, theme)), "--ink": ink } as CSSProperties} onPointerMove={(e) => { clearTimeout(leaveTimer.current); enter(e); }} onPointerLeave={leave}
+      <div ref={root} className="dock" data-edge={d.edge} data-dots={d.indicatorStyle} data-launch={d.launchEffect} style={{ ...css(dockVars(d, theme)), "--ink": ink } as CSSProperties} onPointerMove={(e) => { clearTimeout(leaveTimer.current); enter(e); }} onPointerLeave={leave}
         onContextMenu={(e) => { e.preventDefault(); if (e.target === reach.current || (e.target as HTMLElement).closest(".dock__pill")) dockMenu(e); }}>
         <div ref={reach} data-hit data-drop="dock" data-files="dock" className="dock__reach" />
         <RefractionContext.Provider value={d.ownGlass ? d.glass.refraction : null}><Glass innerRef={pill} className="dock__pill" radius={Math.min(d.radius * d.scale, thick / 2)} data-over={over === "dock" || undefined} /></RefractionContext.Provider>
@@ -254,7 +261,7 @@ export function Dock() {
             <span key={i.key} ref={(n) => void (n ? nodes.current.set(i.key, n) : nodes.current.delete(i.key))} className="dock__sep" style={vertical ? { width: S, height: 1 } : { height: S, width: 1 }}><i /></span>
           ) : (
             <button type="button" key={i.key} ref={(n) => void (n ? nodes.current.set(i.key, n) : nodes.current.delete(i.key))} className="dock__item" data-kind={i.kind} data-active={i.active || undefined} data-launching={(i.id && launching[i.id]) || undefined}
-              style={{ width: i.kind === "clock" ? CLOCK : S, height: S, "--z": S * max } as CSSProperties & Record<string, unknown> as CSSProperties} aria-label={i.kind === "clock" ? "Clock, opens Control Center" : i.label}
+              style={{ width: i.kind === "clock" ? CLOCK : S, height: S, "--z": S * max } as CSSProperties & Record<string, unknown> as CSSProperties} aria-label={i.kind === "clock" ? "Clock, opens calendar" : i.label}
               onPointerEnter={() => setHover(i.key)} onFocus={(e) => e.currentTarget.matches(":focus-visible") && setHover(i.key)} onBlur={() => setHover(null)}
               onPointerDown={(e) => i.id && startDrag(e, i.id, i.pinned ? "dock" : "library", S)}
               onClick={(e) => { if (!wasDragged()) i.open?.(e); }}
