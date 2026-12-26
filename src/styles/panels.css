@@ -1,0 +1,50 @@
+/* Search */
+.searchwrap { position: fixed; z-index: 7000; width: min(680px, 92vw); }
+.search { overflow: hidden; }
+.search__top { display: flex; align-items: center; gap: 14px; height: 66px; padding: 0 22px; color: var(--icon); }
+.search__top input { flex: 1; min-width: 0; border: 0; background: none; outline: none; font: 400 var(--t-xl)/1 var(--font-display); color: var(--text); }
+.search__top button { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--fill-2); }
+.search__filters { display: flex; gap: 6px; padding: 0 20px 12px; border-bottom: 1px solid var(--line); }
+.search__filters button { height: 28px; padding: 0 13px; border-radius: 14px; font-size: var(--t-sm); font-weight: 550; color: var(--text-2); background: var(--fill-1); transition: background var(--fast); }
+.search__filters button:hover { background: var(--fill-2); } .search__filters button[aria-selected="true"] { background: var(--accent); color: var(--on-accent); }
+.search__list { max-height: min(460px, 52vh); overflow: hidden auto; padding: 8px 10px 12px; }
+.search__list h4 { padding: 9px 12px 4px; font: 600 var(--t-sm)/1 var(--font); color: var(--text-2); }
+.search__list [role="option"] { display: flex; align-items: center; gap: 13px; width: 100%; min-height: 52px; padding: 6px 12px; border-radius: 15px; text-align: left; }
+.search__list [aria-selected="true"] { background: var(--fill-2); box-shadow: inset 0 0.5px 0 var(--g-high); }
+.search__icon { display: grid; place-items: center; width: 36px; flex: none; color: var(--icon); }
+.search__text { flex: 1; min-width: 0; } .search__text b, .search__text small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .search__text b { font-weight: 550; font-size: 14px; }
+.search__alt { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 6px 0 10px; border-radius: 9px; font-size: var(--t-sm); background: var(--fill-2); white-space: nowrap; } .search__alt:hover { background: var(--fill-3); }
+.search__history { display: flex; flex-wrap: wrap; gap: 6px; padding: 6px 10px 4px; } .search__history button { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 11px; border-radius: 14px; font-size: var(--t-sm); background: var(--fill-1); } .search__history button:hover { background: var(--fill-2); } .search__history button:last-child { background: none; color: var(--text-2); }
+.search__note { padding: 8px 12px 2px; font-size: var(--t-sm); color: var(--text-2); }
+
+/* Control Center */
+.ccwrap { position: fixed; z-index: 6500; width: 440px; padding: 46px; margin: -46px; overflow: hidden auto; scrollbar-width: none; }
+.cc__grid { display: grid; grid-template-columns: repeat(4, 1fr); grid-auto-rows: 76px; gap: 12px; grid-auto-flow: dense; }
+.cc__cell { position: relative; border-radius: 32px; } .cc__cell--m { grid-column: span 2; } .cc__cell--l { grid-column: span 2; grid-row: span 2; } .cc__cell--w { grid-column: span 4; }
+.cc__cell[data-held] { z-index: 2; } .cc[data-edit] .cc__cell { cursor: grab; touch-action: none; }
+.cc__cell > .cc__panel, .cc__inner { width: 100%; height: 100%; }
+.cc__panel > .glass__body::after { content: ""; position: absolute; inset: 0; background: color-mix(in srgb, var(--pane) 62%, transparent); z-index: 0; }
+.cc__panel > .glass__body > .glass__tint, .cc__panel > .glass__body > .glass__sheen { z-index: 1; }
+.cc__s { display: grid; place-items: center; height: 100%; } .cc__s .cc__knob { width: 100%; height: 100%; }
+.cc__knob { display: grid; place-items: center; flex: none; width: 48px; height: 48px; border-radius: 50%; background: var(--fill-2); color: var(--text); transition: background var(--mid), color var(--mid), transform var(--fast) var(--ease); }
+.cc__knob:hover:not(:disabled) { background: var(--fill-3); } .cc__knob:active:not(:disabled) { transform: scale(0.92); }
+.cc__knob[data-on], .cc__knob[data-on]:hover:not(:disabled) { background: var(--accent); color: var(--on-accent); }
+.cc__s .cc__knob:not([data-on]) { background: transparent; } .cc__s .cc__knob { border-radius: inherit; } .cc__s { border-radius: 38px; overflow: hidden; }
+.cc__knob[data-off] { opacity: 0.6; }
+.cc__m { display: flex; align-items: center; gap: 11px; height: 100%; padding: 0 12px 0 14px; } .cc__m--l { flex-wrap: wrap; align-content: flex-start; padding: 14px; }
+.cc__text { flex: 1; min-width: 0; text-align: left; border-radius: 8px; opacity: 1 !important; } .cc__text b, .cc__text small { display: block; line-height: 1.28; }
+.cc__text small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 11.5px; }
+.cc__m--l .cc__text { flex: 1 0 60px; } .cc__m--l > p, .cc__m--l > ul { flex: 1 0 100%; font-size: var(--t-sm); color: var(--text-2); overflow: hidden; } .cc__m--l li { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 2px 0; }
+.cc__w { height: 100%; padding: 12px 18px 10px; display: flex; flex-direction: column; justify-content: space-between; }
+.cc__w header { display: flex; align-items: center; justify-content: space-between; gap: 10px; } .cc__w > div { display: flex; align-items: center; gap: 12px; } .cc__w .slider { flex: 1; width: auto; } .cc__w p { font-size: 11.5px; line-height: 1.3; color: var(--text-2); }
+.cc__w output { min-width: 22px; text-align: right; font-size: var(--t-sm); font-variant-numeric: tabular-nums; }
+.cc__sub { display: inline-flex; align-items: center; gap: 2px; min-width: 0; font-size: var(--t-sm); color: var(--text-2); white-space: nowrap; max-width: 240px; } .cc__sub span { overflow: hidden; text-overflow: ellipsis; } .cc__sub svg { flex: none; } .cc__sub:hover { color: var(--text); }
+.cc__mini { display: grid; place-items: center; width: 26px; height: 26px; margin: -3px; border-radius: 50%; } .cc__mini:hover { background: var(--fill-2); }
+.cc__media { height: 100%; display: grid; padding: 14px; gap: 4px 12px; grid-template: "art track" auto "transport transport" 1fr / 48px 1fr; align-items: center; }
+.cc__art { grid-area: art; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 13px; overflow: hidden; background: var(--fill-2); } .cc__art img { width: 100%; height: 100%; object-fit: cover; }
+.cc__track { grid-area: track; min-width: 0; } .cc__track b, .cc__track small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; line-height: 1.25; } .cc__track small { -webkit-line-clamp: 2; font-size: 11.5px; }
+.cc__transport { grid-area: transport; display: flex; justify-content: center; gap: 6px; } .cc__transport button { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; } .cc__transport button:hover:not(:disabled) { background: var(--fill-2); } .cc__transport button:active:not(:disabled) { transform: scale(0.9); }
+.cc__media--m, .cc__media--w { grid-template: "art track transport" 1fr / 44px 1fr auto; padding: 10px 12px; } .cc__media--m .cc__transport button:not(:nth-child(2)) { display: none; } .cc__media--m .cc__art { width: 44px; height: 44px; } .cc__media--m .cc__track b, .cc__media--m .cc__track small { -webkit-line-clamp: 1; }
+.cc__edit { position: absolute; inset: 0; z-index: 4; display: flex; align-items: center; justify-content: center; gap: 6px; border-radius: inherit; background: color-mix(in srgb, var(--bg) 50%, transparent); backdrop-filter: blur(5px); } .cc__edit > button { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--text); color: var(--bg); } .cc__edit .color { padding: 0 5px; font-size: 0; gap: 0; }
+.cc__hidden { display: flex; flex-wrap: wrap; gap: 6px; padding: 12px; margin-top: 12px; } .cc__hidden button { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border-radius: 15px; background: var(--fill-2); } .cc__hidden button:hover { background: var(--fill-3); }
+.cc__foot { display: flex; justify-content: center; gap: 8px; margin-top: 12px; } .cc__foot button { height: 34px; padding: 0 20px; border-radius: 17px; font-weight: 550; } .cc__foot .glass { background: none; } .cc__foot .glass__body::after { content: ""; position: absolute; inset: 0; background: color-mix(in srgb, var(--pane) 62%, transparent); }

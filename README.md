@@ -1,0 +1,121 @@
+# Vitrine
+
+A Liquid Glass launcher for Windows 10 and 11: a floating dock, an app library, universal search, a Control Center and an Appearance Studio, drawn over your real desktop.
+
+Built with Tauri 2, Rust, React and TypeScript. Settings live in SQLite.
+
+## Install and start
+
+Download `Vitrine_1.0.0_x64-setup.exe` from Releases and run it. It installs for your user only and needs no admin rights. The installer isn't code-signed, so Windows SmartScreen may ask you to confirm it.
+
+The dock takes the place of the Windows taskbar on its screen, and maximized apps stop above it. The Windows taskbar comes back when you quit Vitrine, hide the dock, or if Vitrine crashes. No Windows setting is changed. To keep both, turn off Settings > General > Use the dock as the taskbar.
+
+Right-click the dock to show the Windows taskbar for 10 seconds, which is how you reach tray icons, or to quit. Right-click the clock for notifications and quick settings.
+
+| Shortcut | Action |
+| --- | --- |
+| Alt+Space | Search |
+| Alt+Shift+L | App Library |
+| Alt+Shift+C | Control Center |
+| Alt+Shift+S | Appearance Studio |
+| Alt+Shift+D | Show or hide the dock |
+
+Change them in Settings > Shortcuts. If another app already owns a combination, the page says so.
+
+If an app has several windows open, clicking its icon shows a preview of each so you can pick one. Minimized windows show their name only.
+
+Useful things to try: right-click an app and choose Customize icon, drop a program from Explorer onto the dock, drop one app onto another in the library to make a folder, drag a window to a screen edge to snap it.
+
+## Develop
+
+You need Node 20 or newer, Rust (stable, MSVC) and the Visual Studio Build Tools with the C++ workload. WebView2 ships with Windows 11.
+
+```powershell
+npm install
+npm run app:dev      # run with hot reload
+npm run app:build    # build the app and its installer
+```
+
+The installer lands in `src-tauri/target/release/bundle/nsis/`. If the project sits in a very deep folder, set `CARGO_TARGET_DIR` to a short path first, because the Microsoft linker has a path length limit.
+
+### Checks
+
+```powershell
+npm run typecheck
+npm run lint
+npm test
+cd src-tauri; cargo test; cargo clippy
+```
+
+End-to-end tests drive a real debug build with mouse and keyboard input:
+
+```powershell
+npx tauri build --debug --no-bundle
+node scripts/e2e.mjs src-tauri\target\debug\vitrine.exe
+```
+
+They use their own data folder, open only Character Map, and put volume and brightness back. Close Vitrine before you run them.
+
+## Structure
+
+```
+src/                      Interface (React, TypeScript)
+  core/                   No UI in here
+    config.ts, schema.ts  Every setting: types, defaults, limits, validation
+    store.ts              Saved settings, and the Studio's unsaved draft
+    runtime.ts, apps.ts   Session state and the app catalogue
+    theme.ts              Theme engine: theme to CSS variables
+    surfaces.ts           Glass compositor: aligns every surface with its backdrop
+    lens.ts, backdrop.ts  Refraction maps and the pre-blurred backdrop
+    wm.ts                 Window manager: stacking, snapping, bounds
+    dnd.ts, spring.ts     Drag and drop, spring physics
+    native.ts             The only file that calls Rust
+  components/             Glass, icon tiles, controls, menus
+  features/               dock, library, icons, studio, control, search, settings, windows
+  styles/                 Design tokens and one sheet per area
+src-tauri/src/            Native side (Rust)
+  commands.rs             Everything the interface may ask for
+  db.rs, media.rs, profiles.rs
+  platform/guard.rs       Validates every path, link and argument before use
+  platform/windows/       One module per OS integration
+scripts/                  End-to-end tests and the app icon
+tests/                    Unit tests
+```
+
+## Windows integrations
+
+| Feature | How |
+| --- | --- |
+| Installed apps, names, icons, launching | Shell Apps folder (the Start menu's own list), including Store and web apps |
+| Running apps, focus, minimize, close | Top-level windows matched by app identity, then by program |
+| File search | Windows Search index, with a time-limited scan of your personal folders if the index is off |
+| Volume and mute | Core Audio |
+| Brightness | WMI for laptop panels, DDC/CI for monitors, verified by reading it back |
+| Wi-Fi and Bluetooth switches, connected devices | Windows.Devices.Radios, WLAN, device enumeration |
+| Now playing and transport buttons | System media controls |
+| Displays, battery, Recycle Bin, lock, sleep | Win32 |
+| Light and dark mode, animation preference | Followed live; can also be switched from Settings |
+| Wallpaper | Reads and sets the Windows wallpaper; samples Wallpaper Engine and similar programs |
+| Taskbar replacement, reserved dock space | Hides the taskbar window on the dock's screen; app bar API for the space |
+| Start, notifications, quick settings | Sends the matching Windows key shortcut |
+| Global shortcuts, start with Windows, tray icon | Tauri plugins |
+
+## Limitations
+
+- **Do Not Disturb** can't be switched. Windows has no public API for it, so the panel is marked unavailable and opens the Windows settings page.
+- **Brightness** depends on the monitor. Some accept the command and ignore it, often because of HDR or a locked picture mode. Vitrine notices and says so.
+- **Wi-Fi names** need Location access for desktop apps on recent Windows 11 versions. Without it the panel only shows that you're connected. Joining networks opens Windows Settings.
+- **Glass shows the wallpaper**, like Windows' own Mica. Turn on Blur what's behind in Studio > Themes to blur the apps behind it too. It uses more power while things move behind the glass, and Windows then leaves Vitrine out of screenshots and screen sharing.
+- **The live wallpaper layer**, needed for videos, covers desktop icons, and pressing Win+D covers it.
+- **If a wallpaper program such as Wallpaper Engine is running**, a wallpaper set through Windows stays hidden behind it. Use the live layer.
+- **A slideshow or Spotlight wallpaper** comes back as its last picture when you restore the original.
+- **Vitrine windows live in the launcher's own layer.** They snap, stack and minimize among themselves and don't appear in Alt+Tab.
+- **Tray icons** can't be shown in the dock, because Windows has no public API for them. Use the 10-second taskbar instead.
+- **With the dock on the left, right or top**, the strip of the hidden Windows taskbar stays empty.
+- **One display at a time.** Taskbars on other displays stay as they are. Choose which in Settings.
+- **Categories** for detected apps are guesses from names and folders, because Windows doesn't provide any. You can change them.
+- **Windows only.** The native layer is isolated in `src-tauri/src/platform`, but macOS and Linux versions aren't written.
+
+## Security
+
+Launching never goes through a command line interpreter. Paths must exist and have a known program type, links must use an allowed scheme, and arguments are passed separately. Running as administrator always goes through the Windows prompt. Imported profiles are checked for version, structure, size and image integrity before anything is saved; review custom commands and added apps in profiles you got from someone else. Vitrine makes no network requests of its own.

@@ -1,0 +1,161 @@
+import { describe, expect, it } from "vitest";
+import { mergeApps, moveBefore, sortApps, windowsOf } from "@/core/apps";
+import { accentFrom, contrast, hexToRgb, hsvToRgb, onColor, parseColor, rgbToHex, rgbToHsv } from "@/core/color";
+import { coverRect } from "@/core/backdrop";
+import { defaultsOf, iconStyle, parseConfig, SECTION_IDS, THEMES } from "@/core/config";
+import { diffStyle, PRESETS, resolveStyle } from "@/core/iconStyle";
+import type { AppEntry, RunningWindow } from "@/core/native";
+import { rank, score } from "@/core/rank";
+import type { App } from "@/core/runtime";
+import { magnify, spring, step } from "@/core/spring";
+import { fit, snapRect, snapZone } from "@/core/wm";
+import { calculate } from "@/features/search/calc";
+import { comboFrom, comboProblem } from "@/features/settings/shortcuts";
+
+const entry = (o: Partial<AppEntry>): AppEntry => ({ id: "app:x", name: "X", kind: "installed", aumid: "x", path: null, args: null, category: "Other", icon: null, mask: null, ...o });
+const app = (o: Partial<App>): App => ({ ...entry(o), originalName: o.name ?? "X", realPath: o.path ?? null, ...o });
+const win = (o: Partial<RunningWindow>): RunningWindow => ({ hwnd: 1, title: "t", exe: "", aumid: null, minimized: false, foreground: false, ...o });
+
+describe("configuration", () => {
+  it("fills every section with defaults and is stable when re-parsed", () => {
+    const c = parseConfig({});
+    expect(Object.keys(c).sort()).toEqual([...SECTION_IDS].sort());
+    expect(parseConfig(JSON.parse(JSON.stringify(c)))).toEqual(c);
+  });
+  it("repairs hostile or broken values instead of trusting them", () => {
+    const c = parseConfig({
+      dock: { edge: "diagonal", iconSize: 9e9, spacing: "4", items: ["a", "a", 5, null], color: "red" }, appearance: "nope",
+      icons: { global: { radius: -5 }, overrides: { __proto__: { style: {} }, ok: { source: { kind: "asset", ref: "x" }, style: { glow: 7 } } } },
+      control: { panels: [{ id: "wifi" }, { id: "wifi" }, { id: "bogus" }] },
+    });
+    expect(c.dock).toMatchObject({ edge: "bottom", iconSize: 88, spacing: 9, items: ["a"], color: "#ffffff" });
+    expect(c.icons.global.radius).toBe(0);
+    expect(c.icons.overrides.ok.style).toEqual({ glow: 1 });
+    expect(({} as Record<string, unknown>).style).toBeUndefined();
+    expect(new Set(c.control.panels.map((p) => p.id)).size).toBe(defaultsOf("control").panels.length);
+  });
+  it("ships themes whose text is readable on their own background", () => {
+    for (const t of THEMES) expect(contrast(t.text, t.background), t.name).toBeGreaterThan(7);
+  });
+});
+describe("colour", () => {
+  it("round-trips HSV and parses user input", () => {
+    for (const h of ["#000000", "#ffffff", "#e4604e", "#123456", "#00ff7f"]) expect(rgbToHex(hsvToRgb(...rgbToHsv(hexToRgb(h))))).toBe(h);
+    expect(parseColor("#AbC")).toBe("#aabbcc");
+    expect(parseColor("rgb(1, 2, 255)")).toBe("#0102ff");
+    expect(parseColor("1 2 300")).toBeNull();
+    expect(parseColor("tomato")).toBeNull();
+  });
+  it("picks readable text and a vivid accent", () => {
+    expect(onColor("#ffffff")).toBe("#17161b");
+    expect(onColor("#102040")).toBe("#ffffff");
+    expect(accentFrom(["#808080", "#d04020"], "light")).toMatch(/^#/);
+    expect(accentFrom([], "dark")).toBeNull();
+  });
+});
+describe("icon styles", () => {
+  const global = PRESETS.liquid.style;
+  it("keeps overrides on top of a changing global style", () => {
+    const mine = { ...global, preset: "custom" as const, glow: 0.7 };
+    const patch = diffStyle(global, mine);
+    expect(patch).toEqual({ preset: "custom", glow: 0.7 });
+    const next = { ...global, radius: 50 };
+    expect(resolveStyle(next, { source: null, style: patch })).toMatchObject({ radius: 50, glow: 0.7 });
+  });
+  it("a chosen preset doesn't drift when the global style changes", () => {
+    const patch = diffStyle(global, PRESETS.neon.style);
+    expect(resolveStyle(PRESETS.gradient.style, { source: null, style: patch })).toEqual(PRESETS.neon.style);
+    expect(diffStyle(global, global)).toBeNull();
+    expect(resolveStyle(global, undefined)).toBe(global);
+  });
+  it("every preset is valid", () => { for (const p of Object.values(PRESETS)) expect(iconStyle(p.style)).toEqual(p.style); });
+});
+describe("apps", () => {
+  it("applies names, categories and missing files", () => {
+    const lib = { ...defaultsOf("library"), names: { "app:x": "Mine" }, categories: { "app:x": "Fun" }, imported: [{ id: "imp:1", name: "Tool", path: "C:\\t.exe", args: "", realPath: null, category: "Other" }] };
+    const l = mergeApps([entry({})], lib, { "imp:1": null });
+    expect(l.find((a) => a.id === "app:x")).toMatchObject({ name: "Mine", originalName: "X", category: "Fun" });
+    expect(l.find((a) => a.id === "imp:1")?.missing).toBe(true);
+  });
+  it("matches windows to the right app", () => {
+    const discord = app({ aumid: "com.squirrel.Discord", path: "C:\\U\\Update.exe", args: "--processStart Discord.exe" });
+    expect(windowsOf(discord, [win({ exe: "C:\\U\\app-1\\Discord.exe" }), win({ exe: "C:\\b.exe" })])).toHaveLength(1);
+    const chrome = app({ aumid: "Chrome", path: "C:\\c\\chrome.exe" }), pwa = app({ aumid: "Chrome._crx_abc", path: "C:\\c\\chrome.exe", args: "--app-id=abc" });
+    const wins = [win({ hwnd: 1, exe: "C:\\c\\chrome.exe", aumid: "Chrome" }), win({ hwnd: 2, exe: "C:\\c\\chrome.exe", aumid: "Chrome._crx_abc" })];
+    expect(windowsOf(chrome, wins).map((w) => w.hwnd)).toEqual([1]);
+    expect(windowsOf(pwa, wins).map((w) => w.hwnd)).toEqual([2]);
+    expect(windowsOf(app({ aumid: "sdk", path: "C:\\Windows\\explorer.exe", args: "C:\\sdk" }), [win({ exe: "C:\\Windows\\explorer.exe" })])).toHaveLength(0);
+    expect(windowsOf(app({ aumid: "Microsoft.Windows.Explorer" }), [win({ exe: "C:\\Windows\\explorer.exe" })])).toHaveLength(1);
+    expect(windowsOf(app({ aumid: "s", path: "C:\\S\\steam.exe" }), [win({ exe: "C:\\S\\bin\\steamwebhelper.exe" }), win({ exe: "C:\\S\\steamapps\\game.exe" })])).toHaveLength(1);
+  });
+  it("sorts and reorders", () => {
+    const l = [app({ id: "b", name: "B", category: "1" }), app({ id: "a", name: "A", category: "2" })];
+    const lib = { ...defaultsOf("library"), order: ["b", "a"], favorites: ["b"] };
+    expect(sortApps(l, "name", lib, []).map((a) => a.id)).toEqual(["a", "b"]);
+    expect(sortApps(l, "category", lib, []).map((a) => a.id)).toEqual(["b", "a"]);
+    expect(sortApps(l, "custom", lib, []).map((a) => a.id)).toEqual(["b", "a"]);
+    expect(sortApps(l, "favorites", lib, []).map((a) => a.id)).toEqual(["b", "a"]);
+    expect(sortApps(l, "recent", lib, [{ id: "a", launches: 1, last: 9 }]).map((a) => a.id)).toEqual(["a", "b"]);
+    expect(moveBefore(["a", "b", "c"], "c", "a")).toEqual(["c", "a", "b"]);
+    expect(moveBefore(["a", "b"], "a", null)).toEqual(["b", "a"]);
+  });
+});
+describe("search", () => {
+  it("ranks exact, prefix, word, initials and fuzzy in that order", () => {
+    const s = ["Code", "Code Blocks", "VS Code", "Encoder"].map((t) => score("code", t));
+    expect([...s].sort((a, b) => b - a)).toEqual(s);
+    expect(score("vsc", "Visual Studio Code")).toBeGreaterThan(0);
+    expect(score("zolc", "Żółć")).toBeGreaterThan(0);
+    expect(score("dscrd", "Discord")).toBeGreaterThan(0);
+    expect(score("xy", "Discord")).toBe(0);
+    expect(rank("paint", ["Spaint", "Paint"], (t) => [t])[0]).toBe("Paint");
+  });
+  it("calculates without evaluating code", () => {
+    expect(calculate("2+2*3")).toBe("8");
+    expect(calculate("(1+2)^2/3")).toBe("3");
+    expect(calculate("0.1+0.2")).toBe("0.3");
+    expect(calculate("-4*-2")).toBe("8");
+    for (const bad of ["7", "2+", "1/0", "alert(1)", "(1+2", "1..2+3"]) expect(calculate(bad), bad).toBeNull();
+  });
+});
+describe("windows and dock", () => {
+  const area = { x: 0, y: 0, w: 1920, h: 1040 };
+  it("snaps to halves, corners and full screen without overlapping", () => {
+    expect(snapZone(2, 500, area)).toBe("left");
+    expect(snapZone(1919, 10, area)).toBe("tr");
+    expect(snapZone(900, 2, area)).toBe("max");
+    expect(snapZone(900, 500, area)).toBeNull();
+    const l = snapRect("left", area), r = snapRect("right", area);
+    expect(l.x + l.w).toBeLessThan(r.x);
+    expect(r.x + r.w).toBeLessThanOrEqual(1920);
+  });
+  it("never loses a window off screen", () => {
+    const r = fit({ x: 99999, y: -500, w: 5000, h: 5000 }, area, 500, 300);
+    expect(r.w).toBeLessThanOrEqual(1920);
+    expect(r.y).toBe(0);
+    expect(r.x).toBeLessThan(1920);
+  });
+  it("springs settle and magnification falls off smoothly", () => {
+    const s = spring(0);
+    s.to = 100;
+    for (let i = 0; i < 300; i++) step(s, 1 / 60);
+    expect(s.x).toBe(100);
+    expect(magnify(0, 100, 1.6)).toBeCloseTo(1.6);
+    expect(magnify(100, 100, 1.6)).toBe(1);
+    expect(magnify(40, 100, 1.6)).toBeGreaterThan(magnify(80, 100, 1.6));
+  });
+  it("covers the screen with any wallpaper shape", () => {
+    const r = coverRect(100, 100, 200, 100, { x: 0.5, y: 0.5, zoom: 1 });
+    expect(r).toEqual({ x: 0, y: -50, w: 200, h: 200 });
+  });
+});
+describe("shortcuts", () => {
+  const e = (o: object) => ({ ctrlKey: false, altKey: false, shiftKey: false, metaKey: false, code: "KeyA", ...o });
+  it("records combinations and rejects harmful ones", () => {
+    expect(comboFrom(e({ altKey: true, code: "AltLeft" }))).toBeNull();
+    expect(comboFrom(e({ altKey: true, shiftKey: true }))).toBe("Alt+Shift+KeyA");
+    expect(comboProblem("KeyA")).not.toBeNull();
+    expect(comboProblem("Control+Alt+KeyA")).toContain("AltGr");
+    expect(comboProblem("F9")).toBeNull();
+  });
+});

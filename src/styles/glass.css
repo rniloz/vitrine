@@ -1,0 +1,42 @@
+/* The Liquid Glass material. Layers, back to front:
+   lens (refracted backdrop) > solid (reading base) > tint > sheen > edge. */
+.glass { position: relative; isolation: isolate; border-radius: var(--r); box-shadow: var(--g-shadow); }
+.glass__body { position: absolute; inset: 0; z-index: -1; border-radius: inherit; overflow: hidden; background: var(--g-solid); }
+html:not([data-view="stage"]) .glass__body { background: transparent; }
+.glass__lens, .glass__solid, .glass__tint, .glass__sheen { position: absolute; inset: 0; }
+.glass__lens { overflow: hidden; background: var(--bg); }
+.glass__wall { position: absolute; left: 0; top: 0; transform-origin: 0 0; background: var(--wall) center / 100% 100% no-repeat; will-change: transform; }
+.glass__canvas { display: none; position: absolute; left: -48px; top: -48px; width: calc(100% + 96px); height: calc(100% + 96px); filter: blur(var(--g-blur)) saturate(var(--g-sat)); }
+html[data-glass="canvas"] .glass__canvas { display: block; }
+html[data-glass="canvas"] .preview .glass__canvas { display: none; }
+.glass__solid--pane { background: var(--pane); }
+.glass__solid--pop { background: var(--pop); }
+.glass__tint { background: var(--g-fill); }
+.glass__sheen {
+  background:
+    radial-gradient(120% 90px at 22% -18px, var(--g-sheen), transparent 72%),
+    linear-gradient(180deg, var(--g-sheen-soft), transparent 46%, transparent 78%, var(--g-sheen-soft));
+}
+.glass__edge { position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 3; box-shadow: inset 0 0 0 0.5px var(--g-border-soft), inset 0 1.5px 2px -1px var(--g-high), inset 0 -1.5px 3px -1.5px var(--g-high), inset 0 12px 20px -18px var(--g-high); }
+.glass__edge::before, .glass__edge::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+.glass__edge::before { background: linear-gradient(155deg, var(--g-border) 0%, var(--g-border-soft) 26%, transparent 46%, var(--g-border-soft) 72%, var(--g-border) 100%); }
+/* A trace of dispersion where the bevel is steepest. */
+.glass__edge::after { padding: 1.5px; opacity: var(--g-iris); mix-blend-mode: soft-light; background: conic-gradient(from 210deg, #8fd3ff, transparent 14%, transparent 34%, #ffd7a1 44%, #ff9fb6 50%, transparent 60%, transparent 84%, #b7a6ff 94%, #8fd3ff); }
+.glass__defs { position: absolute; width: 0; height: 0; }
+
+/* Icon tiles */
+.ico { position: relative; display: grid; place-items: center; width: var(--s); height: var(--s); flex: none; isolation: isolate; }
+.ico__plate { position: absolute; inset: 0; z-index: -1; border-radius: var(--ir); background: var(--plate); box-shadow: var(--ishadow); }
+.ico__art { position: relative; display: grid; place-items: center; width: var(--art); height: var(--art); }
+.ico__art[data-clip] { border-radius: var(--ir); }
+.ico__art img { width: 100%; height: 100%; object-fit: contain; display: block; border-radius: inherit; }
+.ico__mask { width: 100%; height: 100%; background: var(--logo); mask: center / contain no-repeat; }
+.ico__tint { position: absolute; inset: 0; background: var(--tint); opacity: var(--ta); mix-blend-mode: color; mask: center / contain no-repeat; }
+.ico__gloss { position: absolute; inset: 0; border-radius: var(--ir); pointer-events: none; opacity: var(--gloss); background: radial-gradient(110% 62% at 30% -8%, rgb(255 255 255 / 0.85), transparent 70%), linear-gradient(180deg, transparent 62%, rgb(255 255 255 / 0.28)); }
+.ico__gloss[data-bare] { inset: 4%; mix-blend-mode: soft-light; }
+.ico__rim { position: absolute; inset: 0; border-radius: var(--ir); pointer-events: none; opacity: var(--rim); box-shadow: inset 0 0 0 max(0.5px, calc(var(--s) * 0.012)) rgb(255 255 255 / 0.34), inset 0 calc(var(--s) * 0.03) calc(var(--s) * 0.04) calc(var(--s) * -0.01) rgb(255 255 255 / 0.8), inset 0 calc(var(--s) * -0.035) calc(var(--s) * 0.05) calc(var(--s) * -0.012) rgb(255 255 255 / 0.5); }
+.folder { display: grid; place-items: center; width: var(--s); height: var(--s); border-radius: 26%; color: #fff; background: linear-gradient(160deg, color-mix(in srgb, var(--fc) 62%, transparent), color-mix(in srgb, var(--fc) 86%, #000 10%)); box-shadow: inset 0 1px 1px rgb(255 255 255 / 0.55), inset 0 0 0 0.5px rgb(255 255 255 / 0.25), 0 3px 8px rgb(8 8 20 / 0.18); }
+.folder__grid { display: grid; grid-template-columns: 1fr 1fr; gap: calc(var(--s) * 0.07); align-content: center; height: calc(var(--s) * 0.62); }

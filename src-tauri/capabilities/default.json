@@ -1,0 +1,12 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Least-privilege set for Vitrine's own windows. All OS actions go through the app's typed commands.",
+  "windows": ["overlay", "stage"],
+  "permissions": [
+    "core:event:default",
+    "core:app:allow-version",
+    "dialog:allow-open",
+    "dialog:allow-save"
+  ]
+}
