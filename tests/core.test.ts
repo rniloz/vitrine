@@ -9,6 +9,9 @@ import type { AppEntry, RunningWindow } from "@/core/native";
 import { rank, score } from "@/core/rank";
 import type { App } from "@/core/runtime";
 import { magnify, spring, step } from "@/core/spring";
+import { funnel, reversed } from "@/core/funnel";
+import { whatToShow } from "@/core/news";
+import { clockText, left, parseTimer } from "@/core/timer";
 import { newer, readRelease } from "@/core/updates";
 import { fit, snapRect, snapZone } from "@/core/wm";
 import { messageSize } from "@/features/island/Island";
@@ -184,6 +187,37 @@ describe("updates", () => {
     expect(readRelease(rel(good, { prerelease: true }))).toBeNull();
     expect(readRelease(null)).toBeNull();
     expect(readRelease({ tag_name: "v1.2.0" })).toBeNull();
+  });
+});
+describe("timers", () => {
+  it("understands the ways people write a duration", () => {
+    for (const [q, s] of [["timer 5", 300], ["Timer 90s", 90], ["timer 1:30", 90], ["10 min timer", 600], ["timer 1h", 3600], ["timer 1,5", 90], ["timer 2 hours", 7200]] as const) expect(parseTimer(q), q).toBe(s * 1000);
+    for (const q of ["timer", "timer 0", "timer five", "5", "timer 25h", "timers 5", "timer 5 apples"]) expect(parseTimer(q), q).toBeNull();
+  });
+  it("shows time the way a clock does", () => {
+    expect([0, 999, 61_000, 3_675_000].map(clockText)).toEqual(["0:00", "0:01", "1:01", "1:01:15"]);
+    expect(left({ total: 9, end: 500, paused: null, done: false }, 900)).toBe(0);
+    expect(left({ total: 9, end: 0, paused: 7, done: false }, 900)).toBe(7);
+  });
+});
+describe("presentation", () => {
+  it("shows the tour once and the news after an update", () => {
+    expect(whatToShow(null, true)).toBe("intro");
+    expect(whatToShow(null, false)).toBe("news");
+    expect(whatToShow("1.9.0", false)).toBe("news");
+    expect(whatToShow("2.0.0", false)).toBeNull();
+    expect(whatToShow("9.0.0", false)).toBeNull();
+  });
+});
+describe("minimize effect", () => {
+  it("starts as the whole window and ends in the target", () => {
+    const f = funnel(800, 600, 400, 900), points = f.clipPath.map((c) => c.split(",").length);
+    expect(new Set(points).size).toBe(1); // unequal counts can't be animated
+    expect(f.clipPath[0]).toContain("polygon(0.0px 0.0px");
+    expect(f.clipPath[0]).toContain("800.0px 600.0px");
+    expect([f.y[0], f.y.at(-1), f.opacity[0]]).toEqual([0, 900, 1]);
+    expect(f.opacity.at(-1)).toBeCloseTo(0);
+    expect(reversed(f).y.at(-1)).toBe(0);
   });
 });
 describe("clock and calendar", () => {

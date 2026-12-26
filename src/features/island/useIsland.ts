@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { colorOf } from "@/components/AppIcon";
 import type { IslandConfig } from "@/core/config";
-import { native, type NowPlaying, on, type Phone } from "@/core/native";
+import { type Call, native, type NowPlaying, on, type Phone } from "@/core/native";
 import { useRt } from "@/core/runtime";
 
-export type Moment = { kind: "volume"; level: number; muted: boolean } | { kind: "device"; name: string; joined: boolean } | { kind: "phone"; phone: Phone; joined: boolean };
+export type Moment = { kind: "volume"; level: number; muted: boolean } | { kind: "device"; name: string; joined: boolean; battery: number | null } | { kind: "phone"; phone: Phone; joined: boolean };
 export interface Song extends NowPlaying { /** When `position` was read, for counting on in between. */ at: number }
 
 async function coverColor(src: string): Promise<string> {
@@ -47,6 +47,18 @@ export function useSong(active: boolean) {
   }, [active]);
   return { song, cover, refresh: () => refresh.current() };
 }
+/** The voice chat going on, if any. */
+export function useCall(active: boolean) {
+  const [call, setCall] = useState<Call | null>(null);
+  const read = useCallback(() => native.status(["call"]).then((s) => setCall((c) => (JSON.stringify(c) === JSON.stringify(s.call) ? c : s.call))).catch(() => {}), []);
+  useEffect(() => {
+    if (!active) { setCall(null); return; }
+    void read();
+    const t = setInterval(() => void read(), 2000);
+    return () => clearInterval(t);
+  }, [active, read]);
+  return { call, refresh: read };
+}
 /** Short-lived events: volume changes and Bluetooth devices coming and going. */
 export function useMoment(cfg: IslandConfig): Moment | null {
   const [m, setM] = useState<Moment | null>(null);
@@ -82,7 +94,12 @@ export function useMoment(cfg: IslandConfig): Moment | null {
         if (!old) return;
         // The iPhone has its own message.
         const joined = now.find((d) => !old.includes(d) && !(cfg.phone && d.includes("iPhone"))), left = old.find((d) => !now.includes(d));
-        if (joined ?? left) show({ kind: "device", name: (joined ?? left)!, joined: !!joined }, 3200);
+        if (!joined && !left) return;
+        show({ kind: "device", name: (joined ?? left)!, joined: !!joined, battery: null }, 3200);
+        if (!joined) return;
+        // Finding the battery can take a few seconds, so it follows on.
+        const hit = (await native.status(["batteries"])).batteries.find((x) => x.name === joined);
+        if (hit && !dead) show({ kind: "device", name: joined, joined: true, battery: hit.battery }, 4200);
       };
       const run = () => void read().catch(() => {});
       run();

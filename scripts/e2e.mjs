@@ -9,17 +9,18 @@ import { spawn } from "node:child_process";
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { connect, sleep } from "./cdp.mjs";
+import { connect, skipShow, sleep } from "./cdp.mjs";
 
 const exe = process.argv[2];
 const shots = process.argv.includes("--shots") ? process.argv[process.argv.indexOf("--shots") + 1] : null;
 const PORT = 9333, tmp = mkdtempSync(join(tmpdir(), "vitrine-e2e-"));
-let c, proc, pass = 0;
+let c, proc, shown, pass = 0;
 const failed = [];
 const start = async () => {
   proc = spawn(exe, { env: { ...process.env, VITRINE_DEBUG_PORT: String(PORT), VITRINE_ISOLATE: "1", VITRINE_DATA_DIR: join(tmp, "data") }, stdio: "ignore" });
   c = await connect(PORT);
   await until(() => c.js(`document.querySelectorAll(".dock__item").length > 3`), "launcher to start", 15000);
+  shown = await skipShow(c);
 };
 const stop = async () => {
   const gone = new Promise((r) => proc.once("exit", r));
@@ -69,6 +70,7 @@ const CHARMAP = "C:\\Windows\\System32\\charmap.exe";
 let original, profile;
 
 await start();
+const firstShow = shown;
 original = (await inv("boot")).profile;
 await inv("profile_create", { name: "E2E", copyFrom: null });
 profile = (await inv("boot")).profiles.at(-1).id;
@@ -84,6 +86,28 @@ await until(() => c.js(`document.querySelectorAll(".dock__item").length > 3`), "
 const running = async () => (await inv("windows_list")).filter((w) => w.exe.toLowerCase().endsWith("charmap.exe"));
 
 try {
+  console.log("Presentation");
+  await test("introduces itself on the first start only", async () => {
+    same(firstShow, "Introduction", "first start");
+    ok(!(await c.js(`!!document.querySelector(".show")`)), "not after a reload");
+  });
+  await test("walks through every new feature", async () => {
+    await inv("plugin:event|emit", { event: "hotkey", payload: "settings" }); await until(() => c.js(`!!document.querySelector(".settings")`), "settings"); await c.click(btn("About"));
+    await c.click(btn("What's new")); await until(() => c.js(`document.querySelector(".show")?.getAttribute("aria-label") === "What's new"`), "presentation");
+    const title = () => c.js(`document.querySelector(".show h2")?.textContent`), n = await c.js(`document.querySelectorAll(".show__dots i").length`), seen = [];
+    for (let i = 0; i < n; i++) {
+      await sleep(900); seen.push(await title());
+      if (shots) await c.shot(join(shots, `news-${i + 1}.png`));
+      if (seen.at(-1) === "Or notch.") { await c.click(btn("Notch", "[role=radio]")); await until(async () => (await saved("island"))?.shape === "notch", "notch saved"); await c.click(btn("Island", "[role=radio]")); await until(async () => (await saved("island")).shape === "pill", "back to island"); }
+      await c.click(".show__next");
+    }
+    same(seen, ["What’s new.", "Timers.", "Calls.", "Headphones.", "Or notch.", "Windows."], "slides");
+    await until(() => c.js(`!document.querySelector(".show")`), "closed");
+    await c.click(btn("Tour")); await until(() => c.js(`document.querySelector(".show h2")?.textContent === "This is Vitrine."`), "tour");
+    if (shots) for (let i = 0; i < 7; i++) { await sleep(900); await c.shot(join(shots, `intro-${i + 1}.png`)); if (i < 6) await c.click(".show__next"); }
+    await c.key("Escape"); await until(() => c.js(`!document.querySelector(".show")`), "Esc closes"); await closeWin(".settings");
+  });
+
   console.log("Application library");
   await test("detects real installed apps with icons", async () => {
     const l = await inv("apps_scan");
@@ -446,11 +470,34 @@ try {
     await c.mouse("mouseMoved", 900, 600);
     await until(async () => ["idle", "music"].includes(await view()), "closed", 3000);
   });
+  await test("runs a timer that can be paused, extended and stopped", async () => {
+    // Its size follows the music, so aim at the top edge and try again if it just changed.
+    const hover = async () => {
+      const isOpen = async () => ["song", "glance"].includes(await view());
+      for (let i = 0; i < 5 && !(await isOpen()); i++) { await c.mouse("mouseMoved", 900, 600); await sleep(300); const p = await c.at(".isl"); await c.mouse("mouseMoved", p.x, p.t + 12); await until(isOpen, "open", 1500).catch(() => {}); }
+      ok(await isOpen(), `stays ${await view()}`); await sleep(450);
+    };
+    const time = () => c.js(`document.querySelector(".isl__time")?.textContent`);
+    // The PC's own mouse can close the island in between; then open it again.
+    const press = async (label) => { for (let i = 0; ; i++) { await hover(); if (label.includes("minute") && !(await c.js(`!!document.querySelector(".isl__pick")`))) { await c.click(".isl [aria-label=Timer]"); await sleep(450); } if (await c.at(`.isl [aria-label="${label}"]`)) break; ok(i < 4, `no button ${label}`); } if (label.includes("minute")) await island("timer-pick"); await c.click(`.isl [aria-label="${label}"]`); };
+    await press("5 minute timer"); await until(async () => /^(5:00|4:5\d)$/.test(await time()), "counting"); await sleep(400); await island("timer");
+    await press("Pause timer"); await sleep(200); const held = await time(); await sleep(1500); same(await time(), held, "stands still");
+    await hover(); await c.click(btn("+1 min")); await until(async () => (await time()).startsWith(held === "5:00" ? "6" : "5"), "a minute more");
+    await press("Resume timer"); await c.mouse("mouseMoved", 900, 600); await until(async () => ["timer", "music"].includes(await view()), "small", 3000); ok(await c.js(`/^5:|^6:/.test(document.querySelector(".isl__tag")?.textContent)`), "time in the pill"); await island("timer-small");
+    await press("Stop timer"); await until(async () => !(await c.js(`!!document.querySelector(".isl__count")`)), "gone"); await c.mouse("mouseMoved", 900, 600); await until(async () => ["idle", "music", "call"].includes(await view()), "closed", 3000);
+  });
+  await test("starts a timer from search and rings at the end", async () => {
+    await inv("plugin:event|emit", { event: "hotkey", payload: "search" }); await until(() => c.js(`!!document.querySelector(".search input")`), "search"); await sleep(200);
+    await c.type("timer 2s"); await until(() => c.js(`document.querySelector(".search [role=option] b")?.textContent.startsWith("Start a 0:02 timer")`), "suggestion"); await c.key("Enter");
+    await until(async () => (await view()) === "alarm", "alarm", 6000); await sleep(400); await island("alarm");
+    await c.click('.isl [aria-label="Stop timer"]'); await until(async () => (await view()) !== "alarm", "stopped");
+  });
   await test("sits inside the menu bar and can hide while idle", async () => {
     const r = await c.at(".isl"), b = await c.at(".bar"); ok(r.t < b.t + b.h, "in the bar");
     await right(r); await menu("Customize island"); await until(() => c.js(`!!document.querySelector(".studio")`), "studio"); await sleep(300);
     await c.click(btn("Hidden", "[role=radio]")); await c.click(btn("Glass", "[role=radio]")); await sleep(300);
-    ok(await c.js(`!!document.querySelector(".isl--glass")`), "glass look"); await c.click(btn("Reset")); await sleep(200);
+    ok(await c.js(`!!document.querySelector(".isl--glass")`), "glass look"); await c.click(btn("Black", "[role=radio]")); await c.click(btn("Small pill", "[role=radio]")); await c.click(btn("Notch", "[role=radio]")); await sleep(700);
+    ok(await c.js(`document.querySelector(".isl").dataset.shape === "notch" && Math.abs(document.querySelector(".isl").getBoundingClientRect().top) < 1`), "notch at the edge"); await island("notch"); await c.click(btn("Reset")); await sleep(200);
     await c.click('[role=switch][aria-label="Show the island"]'); await c.click(btn("Apply")); await until(async () => !(await c.js(`!!document.querySelector(".isl")`)), "island off"); await closeWin(".studio");
   });
 

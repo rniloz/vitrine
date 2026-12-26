@@ -1,4 +1,4 @@
-import { AppWindow, Calculator, ClipboardCopy, CornerDownLeft, File as FileIcon, Folder, FolderOpen, Globe, History, type LucideIcon, Search as SearchIcon, Settings2, Terminal, X } from "lucide-react";
+import { AppWindow, Calculator, ClipboardCopy, CornerDownLeft, File as FileIcon, Folder, FolderOpen, Globe, History, type LucideIcon, Search as SearchIcon, Settings2, Terminal, Timer, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AppIcon } from "@/components/AppIcon";
@@ -11,6 +11,7 @@ import { toast, useRt } from "@/core/runtime";
 import { useSection } from "@/core/store";
 import { openWindow, workArea } from "@/core/wm";
 import { calculate } from "./calc";
+import { clockText, parseTimer, startTimer } from "@/core/timer";
 import { ACTIONS, SETTINGS } from "./catalog";
 
 interface Result { key: string; group: "Apps" | "Files" | "Settings" | "Commands" | "Web"; title: string; sub: string; icon: LucideIcon | { app: string } | { file: string; dir: boolean }; open: () => void; alt?: { label: string; run: () => void }; menu?: (e: React.MouseEvent) => void }
@@ -63,6 +64,8 @@ function Panel() {
       const recent = usage.map((u) => apps.find((a) => a.id === u.id)).filter((a) => !!a).slice(0, 6);
       return show("Apps") ? recent.map((a) => ({ key: a.id, group: "Apps", title: a.name, sub: "Recently used", icon: { app: a.id }, open: () => void activate(a), menu: (e) => appMenu(a, e) })) : [];
     }
+    const ms = all ? parseTimer(text) : null;
+    if (ms !== null) out.push({ key: "timer", group: "Commands", title: `Start a ${clockText(ms)} timer`, sub: "Shows in the island", icon: Timer, open: () => { startTimer(ms); toast("Timer started."); } });
     const sum = all ? calculate(text) : null;
     if (sum !== null) out.push({ key: "calc", group: "Commands", title: sum, sub: `${text} =`, icon: Calculator, open: () => void navigator.clipboard.writeText(sum).then(() => toast("Result copied.")), alt: { label: "Copy", run: () => void navigator.clipboard.writeText(sum) } });
     if (show("Apps")) {

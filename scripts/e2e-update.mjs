@@ -9,7 +9,7 @@ import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync } from "nod
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { connect, sleep } from "./cdp.mjs";
+import { connect, skipShow, sleep } from "./cdp.mjs";
 
 const [oldExe, newExe] = process.argv.slice(2);
 const shots = process.argv.includes("--shots") ? process.argv[process.argv.indexOf("--shots") + 1] : null;
@@ -38,14 +38,17 @@ const server = createServer(async (q, r) => {
 await new Promise((r) => server.listen(0, "127.0.0.1", r));
 const proc = spawn(exe, { env: { ...process.env, VITRINE_DEBUG_PORT: String(PORT), VITRINE_ISOLATE: "1", VITRINE_DATA_DIR: join(tmp, "data"), VITRINE_UPDATE_SOURCE: `http://127.0.0.1:${server.address().port}` }, stdio: "ignore" });
 let c, code = 0;
-const attach = async () => { c = await connect(PORT); await until(() => c.js(`document.querySelectorAll(".dock__item").length > 3`), "launcher"); };
+/** Vitrine looks for updates soon after it starts, so the made-up release must be ready by then. */
+const pretend = async () => {
+  c.on("Fetch.requestPaused", (p) => void c.send("Fetch.fulfillRequest", { requestId: p.requestId, responseCode: 200, responseHeaders: [{ name: "Access-Control-Allow-Origin", value: "*" }], body: Buffer.from(JSON.stringify({ tag_name: `v${V}`, body: "", assets: [{ browser_download_url: `https://github.com/rniloz/vitrine/releases/download/v${V}/${name}` }] })).toString("base64") }));
+  await c.send("Fetch.enable", { patterns: [{ urlPattern: "https://api.github.com/*" }] });
+};
+const attach = async () => { c = await connect(PORT); await pretend(); await until(() => c.js(`document.querySelectorAll(".dock__item").length > 3`), "launcher"); await skipShow(c); };
 const card = (t) => c.js(`document.querySelector(".update")?.textContent.includes(${JSON.stringify(t)})`);
 const version = () => c.js(`window.__TAURI_INTERNALS__.invoke("plugin:app|version")`);
 try {
   await attach();
   const before = await version(), was = hash(exe);
-  c.on("Fetch.requestPaused", (p) => void c.send("Fetch.fulfillRequest", { requestId: p.requestId, responseCode: 200, responseHeaders: [{ name: "Access-Control-Allow-Origin", value: "*" }], body: Buffer.from(JSON.stringify({ tag_name: `v${V}`, body: "", assets: [{ browser_download_url: `https://github.com/rniloz/vitrine/releases/download/v${V}/${name}` }] })).toString("base64") }));
-  await c.send("Fetch.enable", { patterns: [{ urlPattern: "https://api.github.com/*" }] });
   await until(() => card("is available"), "update card");
   if (shots) await c.shot(join(shots, "update-offer.png"));
   await sleep(500);

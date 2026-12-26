@@ -32,12 +32,24 @@ Everything is in the Appearance Studio (Alt+Shift+S), with a live preview:
 
 - **Icons:** one-click colors, Default, Dark, Transparent or Tinted looks, and five shapes, for all apps or a single one.
 - **Menu bar:** an optional bar along the top with the current app, now playing, volume, network, battery and a clock with a calendar. It's off until you turn it on.
-- **Dynamic Island:** a pill at the top center that grows for music, volume changes, Bluetooth devices and Vitrine's messages. Rest the pointer on it for music controls. Choose its look, size and what it shows, keep it visible over full-screen apps, or turn it off.
+- **Dynamic Island:** a pill, or a notch, at the top center that grows for music, volume changes, timers, voice chats, Bluetooth devices with their battery, and Vitrine's messages. Rest the pointer on it for music controls. Choose its look, size and what it shows, keep it visible over full-screen apps, or turn it off.
 - **iPhone:** pair it over Bluetooth in Settings > iPhone to see its picture, name and battery when you hover over the island, and get a message when it connects or runs low. The photo is loaded from Apple's server by model. Windows doesn't let apps read its notifications, messages or calls.
 - **Alt+Tab:** previews, icons or a list, with size, position, dimming, one entry per app, and minimized windows on or off. Full-screen apps, and apps running as administrator, keep the Windows switcher.
 - **Dock:** position, size, magnification, running marks, launch animation, hover previews and its own glass.
 - **Interface:** window buttons on the right or as colored buttons on the left, corner radius, font and text size.
 - **Colors:** the accent can follow your wallpaper by itself.
+
+### Timers and voice chats
+
+Open the island and press the clock, or type `timer 5`, `timer 90s` or `timer 1:30` in Search. A timer survives a restart of Vitrine.
+
+While Discord, Roblox, Teams, Zoom, TeamSpeak, Steam or a browser uses your microphone, the island shows how long, a button back to the app and one that turns your default microphone off for every app. Vitrine turns it back on when the call ends or you quit. Channel names and people aren't available to other apps.
+
+AirPods and Beats only broadcast their battery in steps of ten percent, so theirs is approximate.
+
+### Presentation
+
+The first start opens a short tour, and each version with something new opens What's new once. See them again in Settings > About. To add slides for a version, edit `src/features/welcome/Welcome.tsx` and raise `NEWS` in `src/core/news.ts`.
 
 ### Updates
 

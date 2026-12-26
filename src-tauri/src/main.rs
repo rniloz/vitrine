@@ -147,7 +147,7 @@ fn main() {
             boot, config_save, profile_create, profile_rename, profile_delete, profile_activate, profile_reset, profile_export, profile_import,
             asset_import, asset_remove, asset_palette, wallpaper_system, wallpaper_apply, wallpaper_restore, stage_set,
             apps_scan, apps_icons, app_import, app_launch, windows_list, window_preview, window_action, files_search, file_icon, open_target, reveal, system_action,
-            history_add, history_list, history_clear, status, volume_set, brightness_set, radio_set, media_control, windows_dark_set,
+            history_add, history_list, history_clear, status, volume_set, mic_mute, brightness_set, radio_set, media_control, windows_dark_set,
             taskbar_peek, metrics, overlay_regions, overlay_options, overlay_focus, overlay_release_focus, overlay_ready, live_glass,
             live_surfaces, quit, update_install, update_restart, shortcuts_apply, autostart_get, autostart_set, switcher_options, switcher_pick, switcher_test
         ])
@@ -155,6 +155,7 @@ fn main() {
     match app {
         Ok(app) => app.run(|app, e| {
             if let tauri::RunEvent::Exit = e {
+                platform::calls::release();
                 if app.state::<Overlay>().replace_taskbar.swap(false, Relaxed) {
                     platform::shell::restore_taskbars();
                 }

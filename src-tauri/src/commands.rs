@@ -304,6 +304,8 @@ pub async fn status(parts: Vec<String>) -> Result<HashMap<String, Value>> {
                 "bluetooth" => json!(os::radios::bluetooth()),
                 "battery" => json!(os::display::battery()),
                 "phone" => json!(os::phone::get()),
+                "batteries" => json!(os::devices::batteries()),
+                "call" => json!(os::calls::current()),
                 "display" => json!(os::display::list()),
                 "media" => json!(os::media::now_playing(true)),
                 "mediaInfo" => json!(os::media::now_playing(false)),
@@ -322,6 +324,10 @@ pub async fn status(parts: Vec<String>) -> Result<HashMap<String, Value>> {
 #[tauri::command]
 pub async fn volume_set(level: Option<f32>, muted: Option<bool>) -> Result<()> {
     bg(move || os::audio::set(level, muted)).await
+}
+#[tauri::command]
+pub async fn mic_mute(on: bool) -> Result<()> {
+    bg(move || os::calls::mute(on)).await
 }
 #[tauri::command]
 pub async fn brightness_set(level: f32) -> Result<()> {

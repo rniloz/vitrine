@@ -41,24 +41,26 @@ export function BarPage({ b }: { b: BarConfig }) {
 }
 export function IslandPage({ i }: { i: IslandConfig }) {
   const set = (p: Partial<IslandConfig>) => editDraft("island", p);
-  const t = (k: "music" | "volume" | "devices" | "phone" | "messages", label: string, hint: string) => <Row label={label} hint={hint}><Toggle label={label} on={i[k]} onChange={(v) => set({ [k]: v })} /></Row>;
+  const t = (k: "music" | "volume" | "devices" | "phone" | "calls" | "messages", label: string, hint: string) => <Row label={label} hint={hint}><Toggle label={label} on={i[k]} onChange={(v) => set({ [k]: v })} /></Row>;
   return (
     <>
       <Group title="Dynamic Island">
         <Row label="Show the island" hint="A pill at the top center that grows when something happens"><Toggle label="Show the island" on={i.on} onChange={(on) => set({ on })} /></Row>
         {i.on && <>
           <Row label="Look"><Segmented label="Island look" value={i.look} options={[{ id: "black", name: "Black" }, { id: "glass", name: "Glass" }, { id: "accent", name: "Accent" }]} onChange={(look) => set({ look })} /></Row>
+          <Row label="Shape" hint="The notch hangs from the top edge of the screen"><Segmented label="Island shape" value={i.shape} options={[{ id: "pill", name: "Island" }, { id: "notch", name: "Notch" }]} onChange={(shape) => set({ shape })} /></Row>
           <Row label="When nothing happens"><Segmented label="When nothing happens" value={i.idle} options={[{ id: "pill", name: "Small pill" }, { id: "hidden", name: "Hidden" }]} onChange={(idle) => set({ idle })} /></Row>
           <Row label="Show over full-screen apps" hint="Keeps only the island over games and videos. Games in exclusive full screen still cover it; use borderless there."><Toggle label="Show over full-screen apps" on={i.fullscreen} onChange={(fullscreen) => set({ fullscreen })} /></Row>
           <Row label="Opens on"><Segmented label="Opens on" value={i.open} options={[{ id: "hover", name: "Hover" }, { id: "click", name: "Click" }]} onChange={(open) => set({ open })} /></Row>
           <Row label="Size"><Slider label="Island size" value={i.scale} min={0.8} max={1.5} step={0.05} format={pct} onChange={(scale) => set({ scale })} /></Row>
-          <Row label="Distance from the top" hint="Used when the menu bar is off"><Slider label="Distance from the top" value={i.offset} min={0} max={60} step={1} format={px} onChange={(offset) => set({ offset })} /></Row>
+          <Row label="Distance from the top" hint="Used for the island shape when the menu bar is off"><Slider label="Distance from the top" value={i.offset} min={0} max={60} step={1} format={px} onChange={(offset) => set({ offset })} /></Row>
         </>}
       </Group>
       {i.on && <Group title="Show in the island">
         {t("music", "Music", "Cover, title and controls for whatever is playing")}
         {t("volume", "Volume changes", "Also when you use the keys on your keyboard")}
-        {t("devices", "Bluetooth devices", "When one connects or disconnects")}
+        {t("devices", "Bluetooth devices", "When one connects or disconnects, with its battery if it tells")}
+        {t("calls", "Voice chats", "The app that uses your microphone, how long, and a button to mute it")}
         {t("phone", "iPhone", "Picture, name and battery on hover, and a message when it connects or runs low. Pair it in Settings > iPhone.")}
         {t("messages", "Vitrine's messages", "Instead of a notification below the top edge")}
       </Group>}
