@@ -96,6 +96,23 @@ pub struct Phone {
 }
 #[derive(Serialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
+pub struct DeviceBattery {
+    pub name: String,
+    pub battery: u8,
+}
+/// An app that is using the microphone.
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct Call {
+    pub name: String,
+    pub file: String,
+    pub path: Option<String>,
+    /// Milliseconds since 1970.
+    pub since: i64,
+    pub muted: bool,
+}
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
 pub struct Battery {
     pub percent: u8,
     pub charging: bool,

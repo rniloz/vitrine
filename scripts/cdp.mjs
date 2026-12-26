@@ -1,6 +1,21 @@
 /** Minimal DevTools client for driving a debug build (VITRINE_DEBUG_PORT). */
 import { writeFileSync } from "node:fs";
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+/** Closes the introduction or What's new; returns which one was there. */
+export async function skipShow(c) {
+  for (let i = 0; i < 200; i++) {
+    const s = await c.js(`document.querySelector(".show")?.getAttribute("aria-label") ?? (localStorage.getItem("vitrine.news") ? "none" : "")`).catch(() => "");
+    if (s === "none") return null;
+    if (s) {
+      await sleep(500);
+      await c.click(".show__close");
+      await sleep(400);
+      return s;
+    }
+    await sleep(100);
+  }
+  throw new Error("The presentation never opened");
+}
 export async function connect(port = 9333, match = (u) => !u.includes("#stage"), tries = 60) {
   let page;
   for (let i = 0; i < tries && !page; i++) {

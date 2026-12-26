@@ -10,6 +10,7 @@ import { ControlCenter } from "./features/control/ControlCenter";
 import { Dock, toggleLibrary } from "./features/dock/Dock";
 import { WindowPicker } from "./features/dock/WindowPicker";
 import { Search } from "./features/search/Search";
+import { Welcome } from "./features/welcome/Welcome";
 import { Switcher } from "./features/switcher/Switcher";
 import { Windows } from "./features/windows/Windows";
 import { importApps, refreshImported, scanApps } from "./core/apps";
@@ -20,6 +21,7 @@ import { closeMenu, toast, useRt } from "./core/runtime";
 import { applyBoot, flushAll, update, useConfig, useSection } from "./core/store";
 import { setLive, setPainter, startCompositor, wake } from "./core/surfaces";
 import { themeVars } from "./core/theme";
+import { maybePresent } from "./core/news";
 import { startUpdateChecks } from "./core/updates";
 import { useBackdropImage } from "./core/useBackdrop";
 import { startVideoGlass } from "./core/videoGlass";
@@ -56,8 +58,11 @@ function useLauncher() {
     const stops: (() => void)[] = [startCompositor(), startUpdateChecks()];
     const sub = <T,>(e: string, f: (p: T) => void) => void on<T>(e, f).then((s) => (dead ? s() : stops.push(s)));
     void (async () => {
+      let fresh: boolean | null = null;
       try {
-        applyBoot(await native.boot());
+        const boot = await native.boot();
+        fresh = !Object.keys(boot.sections).length && !boot.usage.length;
+        applyBoot(boot);
         await refreshMetrics();
       } catch (e) {
         toast(`Vitrine couldn't load your settings. ${errorText(e)}`, "error");
@@ -65,6 +70,7 @@ function useLauncher() {
       await native.systemWallpaper().then((systemWallpaper) => useRt.setState({ systemWallpaper })).catch(() => {});
       await native.ready().catch(() => {});
       await Promise.all([scanApps(), refreshImported()]);
+      if (fresh !== null && !dead) maybePresent(fresh);
       void refreshRunning();
     })();
     sub<string>("hotkey", hotkey);
@@ -219,7 +225,7 @@ export function App() {
   return (
     <MotionConfig reducedMotion={reduced ? "always" : "never"}>
       <Effects />
-      {ready && <>{!fullscreen && <MenuBar />}<div style={{ display: away ? "none" : "contents" }}><Windows /></div>{!fullscreen && <><Dock /><WindowPicker /></>}<ControlCenter /><Calendar /><Search /><Island /><Switcher />{!fullscreen && <UpdateCard />}<ContextMenu /><Toasts /><DragLayer /></>}
+      {ready && <>{!fullscreen && <MenuBar />}<div style={{ display: away ? "none" : "contents" }}><Windows /></div>{!fullscreen && <><Dock /><WindowPicker /></>}<ControlCenter /><Calendar /><Search /><Island /><Switcher />{!fullscreen && <UpdateCard />}<ContextMenu /><Toasts /><DragLayer /><Welcome /></>}
     </MotionConfig>
   );
 }

@@ -34,6 +34,7 @@ function General() {
       </Group>
       <Group title="Vitrine windows">
         <Row label="When another app is active"><Segmented label="When another app is active" value={w.stepAside ? "aside" : "top"} options={[{ id: "aside", name: "Step aside" }, { id: "top", name: "Stay on top" }]} onChange={(v) => update("windows", { stepAside: v === "aside" })} /></Row>
+        <Row label="Minimize effect" hint="For Vitrine's own windows"><Segmented label="Minimize effect" value={w.minimize} options={[{ id: "funnel", name: "Funnel" }, { id: "scale", name: "Scale" }]} onChange={(minimize) => update("windows", { minimize })} /></Row>
         <Row label="Snap to screen edges"><Toggle label="Snap to screen edges" on={w.snap} onChange={(snap) => update("windows", { snap })} /></Row>
         <Row label="Remembered positions"><Button disabled={!Object.keys(w.remember).length} onClick={() => update("windows", { remember: {} })}>Forget</Button></Row>
       </Group>
@@ -211,7 +212,7 @@ function About() {
   useEffect(() => { void import("@tauri-apps/api/app").then((m) => m.getVersion()).then(setVersion).catch(() => {}); }, []);
   return (
     <>
-      <Group title="Vitrine"><Row label="Version" hint={state}><span>{version}</span><Button disabled={busy} onClick={() => void check()}>{busy ? "Checking" : "Check for updates"}</Button></Row><Row label="Tell me about new versions" hint="Asks GitHub every few hours. Sends nothing about you or this PC."><Toggle label="Tell me about new versions" on={g.updates} onChange={(updates) => update("general", { updates })} /></Row><Row label="Your data" hint={dir}><Button onClick={() => void attempt(native.open(dir))}>Open folder</Button></Row><Row label="Icons" hint="Interface and library glyphs"><span>Lucide, ISC license</span></Row></Group>
+      <Group title="Vitrine"><Row label="Version" hint={state}><span>{version}</span><Button disabled={busy} onClick={() => void check()}>{busy ? "Checking" : "Check for updates"}</Button></Row><Row label="Tell me about new versions" hint="Asks GitHub every few hours. Sends nothing about you or this PC."><Toggle label="Tell me about new versions" on={g.updates} onChange={(updates) => update("general", { updates })} /></Row><Row label="Presentation" hint="See what this version added, or take the tour again"><Button onClick={() => useRt.setState({ show: "news" })}>What's new</Button><Button onClick={() => useRt.setState({ show: "intro" })}>Tour</Button></Row><Row label="Your data" hint={dir}><Button onClick={() => void attempt(native.open(dir))}>Open folder</Button></Row><Row label="Icons" hint="Interface and library glyphs"><span>Lucide, ISC license</span></Row></Group>
       <Button kind="danger" onClick={() => void flushAll().then(() => native.quit())}>Quit Vitrine</Button>
     </>
   );

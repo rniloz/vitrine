@@ -34,6 +34,9 @@ fn read(d: &BluetoothLEDevice, service: GUID, value: GUID, mode: BluetoothCacheM
     let _ = s.Close();
     bytes
 }
+pub(super) fn battery(d: &BluetoothLEDevice) -> Option<u8> {
+    read(d, BATTERY, LEVEL, BluetoothCacheMode::Uncached).and_then(|b| b.first().copied()).filter(|b| *b <= 100)
+}
 fn model(d: &BluetoothLEDevice) -> Option<String> {
     let bytes = [BluetoothCacheMode::Cached, BluetoothCacheMode::Uncached].into_iter().find_map(|m| read(d, DEVICE_INFO, MODEL, m))?;
     Some(String::from_utf8_lossy(&bytes).trim_matches(['\0', ' ']).to_string())
@@ -52,7 +55,7 @@ pub fn get() -> Cap<Phone> {
             let found = model.as_ref().map_or(name.contains("iPhone"), |m| m.starts_with("iPhone"));
             paired |= found;
             if connected && found {
-                let battery = read(&d, BATTERY, LEVEL, BluetoothCacheMode::Uncached).and_then(|b| b.first().copied()).filter(|b| *b <= 100);
+                let battery = battery(&d);
                 let _ = d.Close();
                 return Ok(Cap::ok(Phone { name, model, battery }));
             }

@@ -1,10 +1,11 @@
 import { Maximize2, Minimize2, Minus, X } from "lucide-react";
-import { AnimatePresence, motion } from "motion/react";
-import { lazy, memo, Suspense, useRef } from "react";
+import { AnimatePresence, motion, useReducedMotionConfig } from "motion/react";
+import { lazy, memo, Suspense, useMemo, useRef } from "react";
 import { Glass } from "@/components/Glass";
+import { funnel, reversed } from "@/core/funnel";
 import { openMenu, useRt } from "@/core/runtime";
 import { useConfig, useSection } from "@/core/store";
-import { holdPointer } from "@/core/surfaces";
+import { holdPointer, wake } from "@/core/surfaces";
 import { applySnap, closeWindow, focusWindow, minimizeWindow, moveWindow, type Rect4, type Snap, SPEC, settle, snapRect, snapZone, toggleMax, useWm, type Win, type WinKind, workArea } from "@/core/wm";
 
 const VIEWS: Record<WinKind, React.LazyExoticComponent<React.ComponentType<{ win: string; p: Record<string, string> }>>> = {
@@ -95,13 +96,27 @@ function Frame({ w }: { w: Win }) {
     });
     e.stopPropagation();
   };
+  // Poured into the dock when minimized, and back out of it again.
+  const effect = useSection("windows").minimize, reduced = useReducedMotionConfig();
+  const was = useRef(false);
+  const pour = useMemo(() => {
+    const before = was.current;
+    was.current = w.minimized;
+    if (effect !== "funnel" || reduced || aside || w.minimized === before) return null;
+    const a = workArea(), at = w.kind === "library" ? document.querySelector('.dock__item[aria-label="App Library"]')?.getBoundingClientRect() : null;
+    const f = funnel(w.w, w.h, (at ? at.x + at.width / 2 : a.x + a.w / 2) - w.x, (at ? at.y : a.y + a.h - 90) - w.y);
+    wake(900);
+    return w.minimized ? f : reversed(f);
+    // Only a change of state starts it, never a move or resize.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [w.minimized, aside]);
   const down = { y: Math.max(60, window.innerHeight - w.y - w.h * 0.6), scale: 0.3, opacity: 0 };
   return (
     <div ref={el} className="win" data-active={active || undefined} style={{ transform: `translate(${w.x}px, ${w.y}px)`, width: w.w, height: w.h, zIndex: w.z, pointerEvents: shown ? undefined : "none" }}
       onPointerDownCapture={() => focusWindow(w.id)} inert={!shown}>
       <motion.div className="win__in" initial={{ scale: 0.92, opacity: 0, y: 14 }} exit={{ scale: 0.94, opacity: 0, transition: { duration: 0.15 } }}
-        animate={w.minimized ? { ...down, transitionEnd: { visibility: "hidden" } } : aside ? { scale: 0.98, opacity: 0, y: 0, transitionEnd: { visibility: "hidden" } } : { scale: 1, opacity: 1, y: 0, visibility: "visible" }}
-        transition={{ type: "spring", stiffness: 380, damping: 34, opacity: { duration: 0.18 } }}>
+        animate={w.minimized ? (pour ? { ...pour, scale: 1, transitionEnd: { visibility: "hidden" } } : { ...down, transitionEnd: { visibility: "hidden" } }) : aside ? { scale: 0.98, opacity: 0, y: 0, transitionEnd: { visibility: "hidden" } } : pour ? { ...pour, scale: 1, visibility: "visible", transitionEnd: { clipPath: "none" } } : { scale: 1, opacity: 1, y: 0, visibility: "visible", clipPath: "none" }}
+        transition={pour && !aside ? { duration: 0.46, ease: "linear" } : { type: "spring", stiffness: 380, damping: 34, opacity: { duration: 0.18 } }}>
         <Glass hit={shown} radius={w.snap === "max" ? Math.min(14, look.winRadius) : look.winRadius} solid="pane" className="win__glass" role="dialog" aria-label={spec.title}>
           <header className="win__bar" data-buttons={look.buttons} onPointerDown={drag} onDoubleClick={(e) => { if (!(e.target as HTMLElement).closest("button")) toggleMax(w.id); }}
             onContextMenu={(e) => { e.preventDefault(); openMenu(e.clientX, e.clientY, [...SNAPS.map((s) => ({ label: s.label, checked: w.snap === s.id, run: () => applySnap(w.id, w.snap === s.id ? null : s.id) })), { label: "", separator: true }, { label: "Minimize", run: () => minimizeWindow(w.id) }, { label: "Close", run: () => closeWindow(w.id) }], "Window"); }}>

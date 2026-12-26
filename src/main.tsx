@@ -7,6 +7,7 @@ import "./styles/controls.css";
 import "./styles/launcher.css";
 import "./styles/apps.css";
 import "./styles/panels.css";
+import "./styles/welcome.css";
 
 const stage = location.hash === "#stage";
 document.documentElement.dataset.view = stage ? "stage" : "overlay";

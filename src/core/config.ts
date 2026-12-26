@@ -131,9 +131,11 @@ export type BarConfig = Infer<typeof bar>;
 const island = obj({
   on: bool(true),
   look: oneOf("black", ["black", "glass", "accent"]),
+  shape: oneOf("pill", ["pill", "notch"]),
   idle: oneOf("pill", ["pill", "hidden"]),
   fullscreen: bool(false),
   phone: bool(true),
+  calls: bool(true),
   open: oneOf("hover", ["hover", "click"]),
   scale: num(1, 0.8, 1.5),
   offset: num(8, 0, 60),
@@ -248,6 +250,7 @@ const control = obj({
 export type ControlConfig = Infer<typeof control>;
 
 const windows = obj({
+  minimize: oneOf("funnel", ["funnel", "scale"]),
   snap: bool(true),
   stepAside: bool(true),
   remember: rec(obj({ x: num(0, -9999, 99999), y: num(0, -9999, 99999), w: num(800, 200, 9999), h: num(560, 160, 9999), max: bool(false) }), 60),

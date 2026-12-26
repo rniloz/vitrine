@@ -19,12 +19,15 @@ export interface Brightness { level: number; method: string }
 export interface Wifi { on: boolean; ssid: string | null; signal: number | null; note: string | null }
 export interface Bluetooth { on: boolean; devices: string[] }
 export interface Phone { name: string; model: string | null; battery: number | null }
+export interface DeviceBattery { name: string; battery: number }
+/** An app that is using the microphone. */
+export interface Call { name: string; file: string; path: string | null; since: number; muted: boolean }
 export interface Battery { percent: number; charging: boolean; minutes: number | null }
 export interface Display { name: string; width: number; height: number; hz: number; primary: boolean }
 export interface NowPlaying { title: string; artist: string; app: string; playing: boolean; canNext: boolean; canPrev: boolean; art: string | null; position: number | null; duration: number | null }
 export interface RecycleBin { items: number; bytes: number }
 export interface Status {
-  volume: Cap<Volume>; brightness: Cap<Brightness>; wifi: Cap<Wifi>; bluetooth: Cap<Bluetooth>; battery: Cap<Battery>; phone: Cap<Phone>;
+  volume: Cap<Volume>; brightness: Cap<Brightness>; wifi: Cap<Wifi>; bluetooth: Cap<Bluetooth>; battery: Cap<Battery>; phone: Cap<Phone>; batteries: DeviceBattery[]; call: Call | null;
   display: Cap<Display[]>; media: Cap<NowPlaying>; mediaInfo: Cap<NowPlaying>; recycle: Cap<RecycleBin>; dark: boolean;
 }
 /** `foreign`: another program draws the desktop, not Windows. */
@@ -65,6 +68,7 @@ export const native = {
   historyClear: () => invoke<void>("history_clear"),
   status: <K extends keyof Status>(parts: K[]) => invoke<Pick<Status, K>>("status", { parts }),
   setVolume: (level: number | null, muted: boolean | null) => invoke<void>("volume_set", { level, muted }),
+  muteMic: (on: boolean) => invoke<void>("mic_mute", { on }),
   setBrightness: (level: number) => invoke<void>("brightness_set", { level }),
   setRadio: (kind: "wifi" | "bluetooth", on: boolean) => invoke<void>("radio_set", { kind, on }),
   media: (action: "toggle" | "next" | "prev") => invoke<void>("media_control", { action }),

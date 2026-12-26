@@ -1,7 +1,9 @@
 pub mod apps;
 pub mod audio;
 pub mod backdrop;
+pub mod calls;
 pub mod capture;
+pub mod devices;
 pub mod display;
 pub mod files;
 pub mod icons;

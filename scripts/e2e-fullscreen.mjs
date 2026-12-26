@@ -6,7 +6,7 @@ import { spawn } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { connect, sleep } from "./cdp.mjs";
+import { connect, skipShow, sleep } from "./cdp.mjs";
 
 const PORT = 9335, tmp = mkdtempSync(join(tmpdir(), "vitrine-fs-"));
 let c, proc, code = 0;
@@ -24,6 +24,7 @@ const start = async (isolate) => {
   proc = spawn(process.argv[2], { env, stdio: "ignore" });
   c = await connect(PORT);
   await until(() => c.js(`document.querySelectorAll(".dock__item").length > 3`), "launcher");
+  await skipShow(c);
 };
 const stop = async () => {
   const p = proc, gone = new Promise((r) => p.once("exit", r));
