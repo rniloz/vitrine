@@ -175,10 +175,11 @@ describe("updates", () => {
     expect(newer("v2.0.0", "1.9.9")).toBe(true);
     for (const [a, b] of [["1.1.0", "1.1.0"], ["1.0.9", "1.1.0"], ["latest", "1.0.0"], ["1.2", "1.0.0"]]) expect(newer(a, b), a).toBe(false);
   });
-  it("only accepts an installer from Vitrine's own releases", () => {
+  it("only accepts files from Vitrine's own releases", () => {
     const rel = (url: string, o: object = {}) => ({ tag_name: "v1.2.0", body: "x", assets: [{ browser_download_url: url }], ...o });
     const good = "https://github.com/rniloz/vitrine/releases/download/v1.2.0/Vitrine_1.2.0_x64-setup.exe";
-    expect(readRelease(rel(good))).toMatchObject({ version: "1.2.0", download: good });
+    expect(readRelease(rel(good))).toMatchObject({ version: "1.2.0" });
+    expect(readRelease(rel(good.replace("setup.exe", "update.zip")))).toMatchObject({ version: "1.2.0" });
     for (const bad of ["https://evil.example/Vitrine-setup.exe", "https://github.com/other/vitrine/releases/download/v1/x-setup.exe", good.replace(".exe", ".zip")]) expect(readRelease(rel(bad)), bad).toBeNull();
     expect(readRelease(rel(good, { prerelease: true }))).toBeNull();
     expect(readRelease(null)).toBeNull();

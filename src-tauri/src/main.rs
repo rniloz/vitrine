@@ -5,6 +5,7 @@ mod error;
 mod media;
 mod platform;
 mod profiles;
+mod updater;
 
 use platform::overlay::Overlay;
 use std::sync::atomic::Ordering::Relaxed;
@@ -50,6 +51,10 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         dir = d.into();
     }
     std::fs::create_dir_all(&dir)?;
+    #[cfg(windows)]
+    if let Ok(exe) = std::env::current_exe() {
+        updater::record_version("Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Vitrine", &exe, &app.package_info().version.to_string());
+    }
     app.manage(db::Db::open(&dir.join("vitrine.db"))?);
     app.manage(media::Media::new(dir.join("media"))?);
     app.asset_protocol_scope().allow_directory(dir.join("media"), true)?;
@@ -124,6 +129,7 @@ fn main() {
             return platform::shell::guard_taskbar(pid.parse().unwrap_or(0));
         }
     }
+    updater::clean_up(args.iter().any(|a| a == updater::AFTER_UPDATE));
     let mut builder = tauri::Builder::default();
     // Test copies run beside the user's own instead of waking it up.
     if debug_args().is_none() {
@@ -143,7 +149,7 @@ fn main() {
             apps_scan, apps_icons, app_import, app_launch, windows_list, window_preview, window_action, files_search, file_icon, open_target, reveal, system_action,
             history_add, history_list, history_clear, status, volume_set, brightness_set, radio_set, media_control, windows_dark_set,
             taskbar_peek, metrics, overlay_regions, overlay_options, overlay_focus, overlay_release_focus, overlay_ready, live_glass,
-            live_surfaces, quit, shortcuts_apply, autostart_get, autostart_set, switcher_options, switcher_pick, switcher_test
+            live_surfaces, quit, update_install, update_restart, shortcuts_apply, autostart_get, autostart_set, switcher_options, switcher_pick, switcher_test
         ])
         .build(tauri::generate_context!());
     match app {

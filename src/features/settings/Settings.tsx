@@ -1,17 +1,18 @@
-import { Command, Copy, Download, Info, Keyboard, PlugZap, Plus, RotateCcw, Search, SlidersHorizontal, Trash2, Upload, Users } from "lucide-react";
+import { Command, Copy, Download, Info, Keyboard, PlugZap, Plus, RotateCcw, Search, SlidersHorizontal, Smartphone, Trash2, Upload, Users } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Button, Group, IconButton, Row, Segmented, Select, TextField, Toggle } from "@/components/controls";
 import { attempt } from "@/core/actions";
 import { type CustomCommand, defaultsOf, SHORTCUT_ACTIONS, type ShortcutAction, type WEB } from "@/core/config";
-import { native, type Profile, type Status } from "@/core/native";
+import { type Cap, native, type Phone, type Profile, type Status } from "@/core/native";
 import { toast, useRt } from "@/core/runtime";
 import { applyBoot, flushAll, switchProfile, update, useConfig, useSection } from "@/core/store";
 import { checkForUpdates } from "@/core/updates";
+import { PhoneImage, phoneLine, Ring } from "@/components/Phone";
 import { comboFrom, comboLabel, comboProblem } from "./shortcuts";
 
 const PAGES = [
   { id: "general", name: "General", icon: SlidersHorizontal }, { id: "shortcuts", name: "Shortcuts", icon: Keyboard }, { id: "search", name: "Search", icon: Search }, { id: "commands", name: "Commands", icon: Command },
-  { id: "profiles", name: "Profiles", icon: Users }, { id: "system", name: "System", icon: PlugZap }, { id: "about", name: "About", icon: Info },
+  { id: "profiles", name: "Profiles", icon: Users }, { id: "phone", name: "iPhone", icon: Smartphone }, { id: "system", name: "System", icon: PlugZap }, { id: "about", name: "About", icon: Info },
 ] as const;
 
 function General() {
@@ -177,6 +178,29 @@ function System() {
     </Group>
   );
 }
+function PhonePage() {
+  const [p, setP] = useState<Cap<Phone> | null>(null);
+  const i = useSection("island");
+  useEffect(() => {
+    let live = true;
+    const load = () => void native.status(["phone"]).then((s) => { if (live) setP(s.phone); }).catch(() => {});
+    load();
+    const t = setInterval(load, 5000);
+    return () => { live = false; clearInterval(t); };
+  }, []);
+  const v = p?.value;
+  return (
+    <>
+      <Group title="Your iPhone">
+        {v && <div className="phonehero"><PhoneImage model={v.model} height={170} /></div>}
+        <Row label={v?.name ?? "iPhone"} hint={!p ? "Looking for it" : v ? phoneLine(v, "Connected over Bluetooth") : p.reason}>{v?.battery != null && <Ring value={v.battery} />}{p && !v && <Button kind="primary" onClick={() => void attempt(native.open("ms-settings:bluetooth"))}>Connect</Button>}</Row>
+        <Row label="Show in the island" hint="On hover, when it connects, and when its battery reaches 20% or 10%"><Toggle label="Show iPhone in the island" on={i.phone} onChange={(phone) => update("island", { phone })} /></Row>
+      </Group>
+      {p && !v && <p className="lead">On your iPhone, open Settings &gt; Bluetooth and keep that screen open. Then press Connect, choose Add device in Windows, pick your iPhone and confirm the code on both.</p>}
+      <p className="lead">Vitrine can read the connection and battery. Windows doesn't let apps read an iPhone's notifications, messages or calls. The photo comes from Apple's server, which sees only the model.</p>
+    </>
+  );
+}
 function About() {
   const dir = useRt((s) => s.dataDir);
   const g = useSection("general");
@@ -192,7 +216,7 @@ function About() {
     </>
   );
 }
-const VIEW = { general: General, shortcuts: Shortcuts, search: SearchPage, commands: Commands, profiles: Profiles, system: System, about: About };
+const VIEW = { general: General, shortcuts: Shortcuts, search: SearchPage, commands: Commands, profiles: Profiles, phone: PhonePage, system: System, about: About };
 export default function Settings({ p }: { win: string; p: Record<string, string> }) {
   const [page, setPage] = useState<keyof typeof VIEW>((p.page as keyof typeof VIEW) ?? "general");
   useEffect(() => { if (p.page && p.page in VIEW) setPage(p.page as keyof typeof VIEW); }, [p]);

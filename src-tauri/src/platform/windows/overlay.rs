@@ -20,6 +20,8 @@ pub struct Overlay {
     pub regions: Mutex<Vec<Rect>>,
     pub capture_all: AtomicBool,
     pub hide_fullscreen: AtomicBool,
+    /// Over full-screen apps, only the island stays.
+    pub island_fullscreen: AtomicBool,
     pub user_hidden: AtomicBool,
     pub last_app: AtomicIsize,
     /// The dock stands in for the Windows taskbar.
@@ -153,7 +155,7 @@ pub fn watch(app: AppHandle) {
         }
         let (mut ignoring, mut last_fg, mut covered, mut tick) = (None::<bool>, 0isize, false, 0u32);
         let mut last_insets = Insets::default();
-        let mut replaced = false;
+        let (mut replaced, mut alone) = (false, false);
         loop {
             std::thread::sleep(Duration::from_millis(if covered { 200 } else { 10 }));
             let Some(win) = app.get_webview_window("overlay") else { continue };
@@ -190,7 +192,15 @@ pub fn watch(app: AppHandle) {
                     plain_layer(hwnd);
                 }
                 let mon = monitor_rect(hwnd);
-                let full = pid != me && o.hide_fullscreen.load(Relaxed) && is_fullscreen(fg, mon);
+                let (aside, island) = (o.hide_fullscreen.load(Relaxed), o.island_fullscreen.load(Relaxed));
+                let full = pid != me && aside && !island && is_fullscreen(fg, mon);
+                // Using the island gives it the focus; the app behind still counts.
+                let front = if pid == me { HWND(o.last_app.load(Relaxed) as _) } else { fg };
+                let only = aside && island && IsWindowVisible(front).as_bool() && is_fullscreen(front, mon);
+                if only != alone {
+                    alone = only;
+                    let _ = win.emit_to("overlay", "fullscreen", only);
+                }
                 // Compare with the real state: the window may have been shown meanwhile.
                 if full && IsWindowVisible(hwnd).as_bool() {
                     let _ = ShowWindow(hwnd, SW_HIDE);

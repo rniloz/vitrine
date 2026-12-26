@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { colorOf } from "@/components/AppIcon";
 import type { IslandConfig } from "@/core/config";
-import { native, type NowPlaying, on } from "@/core/native";
+import { native, type NowPlaying, on, type Phone } from "@/core/native";
 import { useRt } from "@/core/runtime";
 
-export type Moment = { kind: "volume"; level: number; muted: boolean } | { kind: "device"; name: string; joined: boolean };
+export type Moment = { kind: "volume"; level: number; muted: boolean } | { kind: "device"; name: string; joined: boolean } | { kind: "phone"; phone: Phone; joined: boolean };
 export interface Song extends NowPlaying { /** When `position` was read, for counting on in between. */ at: number }
 
 async function coverColor(src: string): Promise<string> {
@@ -57,6 +57,21 @@ export function useMoment(cfg: IslandConfig): Moment | null {
     let dead = false;
     const stops: (() => void)[] = [() => clearTimeout(timer.current)];
     if (cfg.volume) void on<{ level: number; muted: boolean }>("volume", (v) => { if (!useRt.getState().control) show({ kind: "volume", ...v }, 1700); }).then((s) => (dead ? s() : stops.push(s)));
+    if (cfg.phone) {
+      let last: Phone | null | undefined;
+      const read = async () => {
+        const p = (await native.status(["phone"])).phone.value, was = last;
+        if (dead) return;
+        last = p;
+        if (JSON.stringify(p) !== JSON.stringify(useRt.getState().phone)) useRt.setState({ phone: p });
+        const low = !!p && !!was && [20, 10].some((n) => (was.battery ?? 0) > n && (p.battery ?? 101) <= n);
+        if (was !== undefined && ((p && !was) || low)) show({ kind: "phone", phone: p!, joined: !low }, 4200);
+      };
+      const run = () => void read().catch(() => {});
+      run();
+      const t = setInterval(run, 15_000);
+      stops.push(() => clearInterval(t));
+    }
     if (cfg.devices) {
       let known: string[] | null = null;
       const read = async () => {
@@ -65,7 +80,8 @@ export function useMoment(cfg: IslandConfig): Moment | null {
         const now = b.value?.devices ?? [], old = known;
         known = now;
         if (!old) return;
-        const joined = now.find((d) => !old.includes(d)), left = old.find((d) => !now.includes(d));
+        // The iPhone has its own message.
+        const joined = now.find((d) => !old.includes(d) && !(cfg.phone && d.includes("iPhone"))), left = old.find((d) => !now.includes(d));
         if (joined ?? left) show({ kind: "device", name: (joined ?? left)!, joined: !!joined }, 3200);
       };
       const run = () => void read().catch(() => {});
@@ -74,6 +90,6 @@ export function useMoment(cfg: IslandConfig): Moment | null {
       stops.push(() => clearInterval(t));
     }
     return () => { dead = true; stops.forEach((s) => s()); setM(null); };
-  }, [cfg.on, cfg.volume, cfg.devices]);
+  }, [cfg.on, cfg.volume, cfg.devices, cfg.phone]);
   return m;
 }

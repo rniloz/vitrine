@@ -32,7 +32,8 @@ Everything is in the Appearance Studio (Alt+Shift+S), with a live preview:
 
 - **Icons:** one-click colors, Default, Dark, Transparent or Tinted looks, and five shapes, for all apps or a single one.
 - **Menu bar:** an optional bar along the top with the current app, now playing, volume, network, battery and a clock with a calendar. It's off until you turn it on.
-- **Dynamic Island:** a pill at the top center that grows for music, volume changes, Bluetooth devices and Vitrine's messages. Rest the pointer on it for music controls. Choose its look, size and what it shows, or turn it off.
+- **Dynamic Island:** a pill at the top center that grows for music, volume changes, Bluetooth devices and Vitrine's messages. Rest the pointer on it for music controls. Choose its look, size and what it shows, keep it visible over full-screen apps, or turn it off.
+- **iPhone:** pair it over Bluetooth in Settings > iPhone to see its picture, name and battery when you hover over the island, and get a message when it connects or runs low. The photo is loaded from Apple's server by model. Windows doesn't let apps read its notifications, messages or calls.
 - **Alt+Tab:** previews, icons or a list, with size, position, dimming, one entry per app, and minimized windows on or off. Full-screen apps, and apps running as administrator, keep the Windows switcher.
 - **Dock:** position, size, magnification, running marks, launch animation, hover previews and its own glass.
 - **Interface:** window buttons on the right or as colored buttons on the left, corner radius, font and text size.
@@ -40,7 +41,9 @@ Everything is in the Appearance Studio (Alt+Shift+S), with a live preview:
 
 ### Updates
 
-Vitrine asks GitHub for the latest release every few hours and shows a notification when there is one. It never downloads or installs by itself. Turn this off in Settings > About.
+Vitrine asks GitHub for the latest release every few hours and shows a notification when there is one. Press **Update now** and it downloads just the new program, checks it against the checksum GitHub lists, swaps it in and restarts. There's no installer to run, and nothing is installed until you press the button. Turn the checks off in Settings > About.
+
+Versions before 1.3.0 can't do this yet: run the installer once to get from them to 1.3.0.
 
 Useful things to try: right-click an app and choose Customize icon, drop a program from Explorer onto the dock, drop one app onto another in the library to make a folder, drag a window to a screen edge to snap it.
 
@@ -56,6 +59,15 @@ npm run app:build    # build the app and its installer
 
 The installer lands in `src-tauri/target/release/bundle/nsis/`. If the project sits in a very deep folder, set `CARGO_TARGET_DIR` to a short path first, because the Microsoft linker has a path length limit.
 
+### Release
+
+```powershell
+npm run app:build
+npm run pack:update   # makes Vitrine_<version>_x64-update.zip
+```
+
+Attach both the installer and the update zip to a GitHub release tagged `v<version>`. In-app updates need the zip, under exactly that name.
+
 ### Checks
 
 ```powershell
@@ -70,6 +82,8 @@ End-to-end tests drive a real debug build with mouse and keyboard input:
 ```powershell
 npx tauri build --debug --no-bundle
 node scripts/e2e.mjs src-tauri\target\debug\vitrine.exe
+node scripts/e2e-update.mjs old\vitrine.exe new\vitrine.exe   # a debug build and a newer one
+node scripts/e2e-fullscreen.mjs src-tauri\target\debug\vitrine.exe   # covers the screen for a few seconds
 ```
 
 They use their own data folder, open only Character Map, and put volume and brightness back. Close Vitrine before you run them.

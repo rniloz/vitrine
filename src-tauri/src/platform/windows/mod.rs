@@ -7,6 +7,7 @@ pub mod files;
 pub mod icons;
 pub mod media;
 pub mod overlay;
+pub mod phone;
 pub mod radios;
 pub mod running;
 pub mod shell;

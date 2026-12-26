@@ -18,12 +18,13 @@ export interface Volume { level: number; muted: boolean; device: string }
 export interface Brightness { level: number; method: string }
 export interface Wifi { on: boolean; ssid: string | null; signal: number | null; note: string | null }
 export interface Bluetooth { on: boolean; devices: string[] }
+export interface Phone { name: string; model: string | null; battery: number | null }
 export interface Battery { percent: number; charging: boolean; minutes: number | null }
 export interface Display { name: string; width: number; height: number; hz: number; primary: boolean }
 export interface NowPlaying { title: string; artist: string; app: string; playing: boolean; canNext: boolean; canPrev: boolean; art: string | null; position: number | null; duration: number | null }
 export interface RecycleBin { items: number; bytes: number }
 export interface Status {
-  volume: Cap<Volume>; brightness: Cap<Brightness>; wifi: Cap<Wifi>; bluetooth: Cap<Bluetooth>; battery: Cap<Battery>;
+  volume: Cap<Volume>; brightness: Cap<Brightness>; wifi: Cap<Wifi>; bluetooth: Cap<Bluetooth>; battery: Cap<Battery>; phone: Cap<Phone>;
   display: Cap<Display[]>; media: Cap<NowPlaying>; mediaInfo: Cap<NowPlaying>; recycle: Cap<RecycleBin>; dark: boolean;
 }
 /** `foreign`: another program draws the desktop, not Windows. */
@@ -71,7 +72,7 @@ export const native = {
   peekTaskbar: (seconds: number) => invoke<void>("taskbar_peek", { seconds }),
   metrics: () => invoke<Metrics>("metrics"),
   regions: (regions: Rect[], captureAll: boolean) => invoke<void>("overlay_regions", { regions, captureAll }),
-  overlayOptions: (o: { hideFullscreen: boolean; replaceTaskbar: boolean; monitor: string | null; reserveEdge: string; reservePx: number; barPx: number }) => invoke<void>("overlay_options", o),
+  overlayOptions: (o: { hideFullscreen: boolean; islandFullscreen: boolean; replaceTaskbar: boolean; monitor: string | null; reserveEdge: string; reservePx: number; barPx: number }) => invoke<void>("overlay_options", o),
   focus: () => invoke<void>("overlay_focus"),
   releaseFocus: () => invoke<void>("overlay_release_focus"),
   ready: () => invoke<void>("overlay_ready"),
@@ -84,6 +85,12 @@ export const native = {
   switcherOptions: (o: { on: boolean; group: boolean; minimized: boolean }) => invoke<void>("switcher_options", o),
   switcherPick: (index: number, go: boolean) => invoke<void>("switcher_pick", { index, go }),
   quit: () => invoke<void>("quit"),
+  installUpdate: (version: string, onProgress: (percent: number) => void) => {
+    const channel = new Channel<number>();
+    channel.onmessage = onProgress;
+    return invoke<void>("update_install", { version, channel });
+  },
+  restartUpdated: () => invoke<void>("update_restart"),
   applyShortcuts: (bindings: Record<string, string>) => invoke<Record<string, string>>("shortcuts_apply", { bindings }),
   autostart: () => invoke<boolean>("autostart_get"),
   setAutostart: (on: boolean) => invoke<boolean>("autostart_set", { on }),
