@@ -4,7 +4,7 @@ use crate::error::{AppError, Result};
 use crate::platform::types::RunningWindow;
 use std::collections::HashMap;
 use std::sync::Mutex;
-use windows::core::{BOOL, PWSTR};
+use windows::core::{BOOL, PCWSTR, PWSTR};
 use windows::Win32::Foundation::{CloseHandle, HWND, LPARAM, RECT, WPARAM};
 use windows::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_CLOAKED};
 use windows::Win32::Storage::EnhancedStorage::PKEY_AppUserModel_ID;
@@ -64,14 +64,55 @@ unsafe extern "system" fn collect(h: HWND, l: LPARAM) -> BOOL {
     true.into()
 }
 
+/// Every top-level window, front to back. EnumWindows leaves out full-screen
+/// Store apps, such as Xbox cloud gaming, because they live in a layer of
+/// their own; walking with FindWindowEx includes them.
+unsafe fn all_windows() -> Vec<HWND> {
+    let mut v: Vec<HWND> = vec![];
+    let mut prev = None;
+    while let Ok(h) = FindWindowExW(None, prev, PCWSTR::null(), PCWSTR::null()) {
+        // A window that moves during the walk could otherwise loop it forever.
+        if h.is_invalid() || v.len() > 5000 || v.contains(&h) {
+            break;
+        }
+        v.push(h);
+        prev = Some(h);
+    }
+    // The walk stops early if a window closes under it, so fill in the rest.
+    let mut listed: Vec<HWND> = vec![];
+    let _ = EnumWindows(Some(collect), LPARAM(&mut listed as *mut _ as isize));
+    let known: std::collections::HashSet<isize> = v.iter().map(|h| h.0 as isize).collect();
+    v.extend(listed.into_iter().filter(|h| !known.contains(&(h.0 as isize))));
+    v
+}
+static USED: Mutex<Vec<isize>> = Mutex::new(vec![]);
+/// Remembers the order in which windows were used, latest first.
+pub fn note_used(h: isize) {
+    if let Ok(mut u) = USED.lock() {
+        u.retain(|x| *x != h);
+        u.insert(0, h);
+        u.truncate(200);
+    }
+}
+/// Puts the window in front first, then the rest by last use. Stacking order
+/// alone would keep always-on-top windows at the head of the list forever.
+pub fn by_last_use(mut v: Vec<RunningWindow>, used: &[isize]) -> Vec<RunningWindow> {
+    v.sort_by_key(|w| (!w.foreground, used.iter().position(|h| *h as i64 == w.hwnd).unwrap_or(usize::MAX)));
+    v
+}
+pub fn list_by_last_use() -> Vec<RunningWindow> {
+    let used = USED.lock().map(|u| u.clone()).unwrap_or_default();
+    by_last_use(list(), &used)
+}
 /// Call from a COM-initialised thread.
 pub fn list() -> Vec<RunningWindow> {
     let me = std::process::id();
-    let mut handles: Vec<HWND> = vec![];
     let mut out = vec![];
     unsafe {
-        let _ = EnumWindows(Some(collect), LPARAM(&mut handles as *mut _ as isize));
-        let fg = GetForegroundWindow();
+        let handles = all_windows();
+        let front = GetForegroundWindow();
+        // A dialog in front counts for the window it belongs to.
+        let owner = GetAncestor(front, GA_ROOTOWNER);
         let mut guard = PIDS.lock().unwrap_or_else(|p| p.into_inner());
         let cache = guard.get_or_insert_with(HashMap::new);
         let mut seen = vec![];
@@ -86,7 +127,7 @@ pub fn list() -> Vec<RunningWindow> {
             }
             seen.push(pid);
             let (exe, proc_id) = cache.entry(pid).or_insert_with(|| process_info(pid)).clone();
-            out.push(RunningWindow { hwnd: h.0 as i64, title: title(h), exe, aumid: window_aumid(h).or(proc_id), minimized: IsIconic(h).as_bool(), foreground: h == fg });
+            out.push(RunningWindow { hwnd: h.0 as i64, title: title(h), exe, aumid: window_aumid(h).or(proc_id), minimized: IsIconic(h).as_bool(), foreground: h == front || h == owner });
         }
         cache.retain(|p, _| seen.contains(p));
     }
@@ -113,13 +154,24 @@ pub fn preview(hwnd: i64) -> Result<Option<String>> {
         Ok(Some(format!("data:image/jpeg;base64,{}", super::media::base64(out.get_ref()))))
     }
 }
+/// Presses a key code that no keyboard has and no program reacts to.
+pub fn tap_unused_key() {
+    use windows::Win32::UI::Input::KeyboardAndMouse::*;
+    let ev = |up: bool| INPUT { r#type: INPUT_KEYBOARD, Anonymous: INPUT_0 { ki: KEYBDINPUT { wVk: VIRTUAL_KEY(0xE8), dwFlags: if up { KEYEVENTF_KEYUP } else { KEYBD_EVENT_FLAGS(0) }, ..Default::default() } } };
+    unsafe { SendInput(&[ev(false), ev(true)], size_of::<INPUT>() as i32) };
+}
 pub fn focus(hwnd: i64) -> Result<()> {
     let h = known(hwnd)?;
     unsafe {
         if IsIconic(h).as_bool() {
             let _ = ShowWindow(h, SW_RESTORE);
         }
-        if !SetForegroundWindow(h).as_bool() {
+        if !SetForegroundWindow(h).as_bool() || GetForegroundWindow() != h {
+            // Windows only lets the program that sent the latest input do this.
+            tap_unused_key();
+            let _ = SetForegroundWindow(h);
+        }
+        if GetForegroundWindow() != h && GetAncestor(GetForegroundWindow(), GA_ROOTOWNER) != GetAncestor(h, GA_ROOTOWNER) {
             return Err(AppError::new("Windows blocked switching to that window."));
         }
     }

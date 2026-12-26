@@ -11,6 +11,7 @@ import type { App } from "@/core/runtime";
 import { magnify, spring, step } from "@/core/spring";
 import { newer, readRelease } from "@/core/updates";
 import { fit, snapRect, snapZone } from "@/core/wm";
+import { messageSize } from "@/features/island/Island";
 import { calculate } from "@/features/search/calc";
 import { comboFrom, comboProblem } from "@/features/settings/shortcuts";
 
@@ -89,6 +90,12 @@ describe("apps", () => {
     expect(windowsOf(app({ aumid: "sdk", path: "C:\\Windows\\explorer.exe", args: "C:\\sdk" }), [win({ exe: "C:\\Windows\\explorer.exe" })])).toHaveLength(0);
     expect(windowsOf(app({ aumid: "Microsoft.Windows.Explorer" }), [win({ exe: "C:\\Windows\\explorer.exe" })])).toHaveLength(1);
     expect(windowsOf(app({ aumid: "s", path: "C:\\S\\steam.exe" }), [win({ exe: "C:\\S\\bin\\steamwebhelper.exe" }), win({ exe: "C:\\S\\steamapps\\game.exe" })])).toHaveLength(1);
+  });
+  it("matches Store apps that use a variant of their id", () => {
+    const xbox = app({ aumid: "Pkg_8wek!Microsoft.Xbox.App" });
+    expect(windowsOf(xbox, [win({ aumid: "Pkg_8wek!Microsoft.Xbox.AppL" })])).toHaveLength(1);
+    expect(windowsOf(xbox, [win({ aumid: "Other_1!Microsoft.Xbox.App" })])).toHaveLength(0);
+    expect(windowsOf(app({ aumid: "Chrome" }), [win({ aumid: "Chrome._crx_abc" })])).toHaveLength(0);
   });
   it("sorts and reorders", () => {
     const l = [app({ id: "b", name: "B", category: "1" }), app({ id: "a", name: "A", category: "2" })];
@@ -191,5 +198,11 @@ describe("clock and calendar", () => {
     expect(timeText(t, { ...f, hours: "24" })).toContain("15");
     expect(timeText(t, { ...f, hours: "12" })).toMatch(/^3\D/);
   });
+});
+it("island messages get enough room for their text", () => {
+  expect(messageSize("Saved.")).toEqual({ w: 220, h: 38 });
+  const long = messageSize("x".repeat(140));
+  expect(long.w).toBe(440);
+  expect(long.h).toBeGreaterThan(70);
 });
 it("one-colour icons are valid styles", () => { for (const c of ICON_COLORS) expect(iconStyle(tinted(c.value))).toEqual(tinted(c.value)); });

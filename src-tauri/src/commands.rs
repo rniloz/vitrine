@@ -304,7 +304,8 @@ pub async fn status(parts: Vec<String>) -> Result<HashMap<String, Value>> {
                 "bluetooth" => json!(os::radios::bluetooth()),
                 "battery" => json!(os::display::battery()),
                 "display" => json!(os::display::list()),
-                "media" => json!(os::media::now_playing()),
+                "media" => json!(os::media::now_playing(true)),
+                "mediaInfo" => json!(os::media::now_playing(false)),
                 "recycle" => json!(os::shell::recycle_bin()),
                 "dark" => json!(os::theme::is_dark()),
                 _ => return None,
@@ -464,4 +465,29 @@ pub fn autostart_set(app: AppHandle, on: bool) -> Result<bool> {
 pub async fn apps_icons(app: AppHandle, ids: Vec<String>) -> Result<Vec<(String, Option<String>, Option<String>)>> {
     let dir = app.state::<Media>().icons();
     bg(move || Ok(os::icons::extract_many(ids.into_iter().take(2000).collect(), dir))).await
+}
+/// Alt+Tab: whether Vitrine draws it, and which windows it lists.
+#[tauri::command]
+pub fn switcher_options(on: bool, group: bool, minimized: bool) {
+    os::switcher::configure(on, os::switcher::Options { group, minimized });
+}
+#[tauri::command]
+pub fn switcher_pick(index: usize, go: bool) {
+    os::switcher::send(os::switcher::Msg::Pick(index, go));
+}
+/// Lets the end-to-end tests press Alt+Tab without touching the real keyboard.
+#[tauri::command]
+pub fn switcher_test(key: String) -> Result<()> {
+    use os::switcher::{send, Msg};
+    if crate::debug_args().is_none() {
+        return Err(AppError::new("Only available in test builds."));
+    }
+    send(match key.as_str() {
+        "tab" => Msg::Step(1),
+        "back" => Msg::Step(-1),
+        "release" => Msg::Commit,
+        "escape" => Msg::Cancel,
+        _ => return Err(AppError::new("Unknown key.")),
+    });
+    Ok(())
 }

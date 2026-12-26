@@ -76,6 +76,8 @@ await inv("profile_activate", { id: profile });
 // Someone may be using this PC meanwhile; don't let their clicks hide windows.
 await inv("config_save", { profile, section: "windows", value: { stepAside: false } });
 await inv("config_save", { profile, section: "general", value: { replaceTaskbar: false } });
+// Messages go to plain notifications until the island has its own test.
+await inv("config_save", { profile, section: "island", value: { on: false } });
 await c.js(`location.reload()`);
 await sleep(900);
 await until(() => c.js(`document.querySelectorAll(".dock__item").length > 3`), "fresh profile", 15000);
@@ -178,6 +180,7 @@ try {
     for (let n = 1; n <= 2; n++) {
       await right(await c.at(dockItem("Glyph Map"))); await menu(n === 1 ? "Open" : "Open another window");
       await until(async () => (await running()).length === n, `window ${n}`, 9000);
+      await until(() => c.js(`document.querySelectorAll('${dockItem("Glyph Map")} .dock__dots i').length === ${n}`), "dots", 5000);
     }
     await until(() => c.js(`document.querySelectorAll('${dockItem("Glyph Map")} .dock__dots i').length === 2`), "two dots", 5000);
     await sleep(300); await c.click(dockItem("Glyph Map"));
@@ -409,6 +412,73 @@ try {
     await until(async () => { const p = (await saved("control")).panels; return p.find((x) => x.id === "bluetooth").size === "l" && !p.find((x) => x.id === "display").visible; }, "saved panels");
     if (shots) await c.shot(join(shots, "control.png"));
     await c.key("Escape"); await sleep(250); ok(!(await c.js(`!!document.querySelector(".cc")`)), "closed with Escape");
+  });
+
+  console.log("Dynamic Island");
+  const view = () => c.js(`document.querySelector(".isl")?.dataset.view`);
+  const island = async (name) => { if (shots) { await sleep(450); await c.shot(join(shots, `island-${name}.png`), { x: 660, y: 0, width: 600, height: 230 }); } };
+  await test("shows messages in the island instead of a notification", async () => {
+    await openStudio("Island"); await c.click('[role=switch][aria-label="Show the island"]'); await c.click(btn("Apply"));
+    await until(async () => (await view()) === "message", "message");
+    await until(() => c.js(`document.querySelector(".isl").textContent.includes("applied") && !document.querySelector(".toasts").textContent`), "text moved");
+    await island("message"); await closeWin(".studio");
+    await until(async () => ["idle", "music"].includes(await view()), "back to rest", 8000); await island(await view());
+  });
+  await test("reacts when the system volume changes", async () => {
+    const was = (await vol()).volume;
+    if (!was.available) return console.log("        no audio device, skipped");
+    const to = was.value.level > 0.5 ? was.value.level - 0.1 : was.value.level + 0.1;
+    await inv("volume_set", { level: to, muted: false });
+    try {
+    await until(async () => (await view()) === "moment", "volume in the island");
+    await until(async () => Math.abs(+(await c.js(`document.querySelector(".isl__meter")?.getAttribute("aria-valuenow")`)) - Math.round(to * 100)) <= 1, "matching level");
+    await island("volume");
+    } finally { await inv("volume_set", { level: was.value.level, muted: was.value.muted }); }
+    await until(async () => (await view()) !== "moment", "shrinks again", 5000);
+  });
+  await test("opens on hover with music controls or the time", async () => {
+    const small = await c.at(".isl"); await c.mouse("mouseMoved", small.x, small.y);
+    await until(async () => ["song", "glance"].includes(await view()), "open", 3000); await sleep(500);
+    const big = await c.at(".isl"); ok(big.w > 360 && big.h > 70 && Math.abs(big.x - small.x) < 2, JSON.stringify(big));
+    const m = (await inv("status", { parts: ["mediaInfo"] })).mediaInfo.value;
+    if (m?.title) ok(await c.js(`document.querySelector(".isl").textContent.includes(${JSON.stringify(m.title)})`), "song title");
+    await island(await view());
+    await c.mouse("mouseMoved", 900, 600);
+    await until(async () => ["idle", "music"].includes(await view()), "closed", 3000);
+  });
+  await test("sits inside the menu bar and can hide while idle", async () => {
+    const r = await c.at(".isl"), b = await c.at(".bar"); ok(r.t < b.t + b.h, "in the bar");
+    await right(r); await menu("Customize island"); await until(() => c.js(`!!document.querySelector(".studio")`), "studio"); await sleep(300);
+    await c.click(btn("Hidden", "[role=radio]")); await c.click(btn("Glass", "[role=radio]")); await sleep(300);
+    ok(await c.js(`!!document.querySelector(".isl--glass")`), "glass look"); await c.click(btn("Reset")); await sleep(200);
+    await c.click('[role=switch][aria-label="Show the island"]'); await c.click(btn("Apply")); await until(async () => !(await c.js(`!!document.querySelector(".isl")`)), "island off"); await closeWin(".studio");
+  });
+
+  console.log("Alt+Tab");
+  await test("draws the switcher in every layout and follows the selection", async () => {
+    const list = (await inv("windows_list")).slice(0, 5); ok(list.length > 1, "needs two open windows");
+    const send = (payload) => inv("plugin:event|emit", { event: "switcher", payload });
+    for (const [name, layout] of [["Previews", "previews"], ["Icons", "icons"], ["List", "list"]]) {
+      await openStudio("Alt+Tab"); await c.click(btn(name, "[role=radio]")); await sleep(150);
+      await send({ open: true, index: 1, windows: list });
+      await until(() => c.js(`document.querySelectorAll(".sw--${layout} .sw__item").length === ${list.length}`), layout);
+      ok(await c.js(`document.querySelectorAll(".sw__item")[1].ariaSelected === "true"`), "second window selected");
+      await send({ open: true, index: 0 }); await until(() => c.js(`document.querySelectorAll(".sw__item")[0].ariaSelected === "true"`), "selection moved");
+      if (shots) { await sleep(500); await c.shot(join(shots, `switcher-${layout}.png`)); }
+      await send({ open: false }); await until(() => c.js(`!document.querySelector(".sw")`), "closed");
+    }
+    await send({ open: true, index: 0, windows: list }); await sleep(40); await send({ open: false }); await sleep(200);
+    ok(!(await c.js(`!!document.querySelector(".sw")`)), "a quick tap shows nothing");
+    await c.click(btn("Reset")); await sleep(150); await closeWin(".studio");
+  });
+
+  await test("steps through the real windows one at a time and switches", async () => {
+    const key = (k) => inv("switcher_test", { key: k }), at = () => c.js(`[...document.querySelectorAll(".sw__item")].findIndex((e) => e.ariaSelected === "true")`);
+    await key("tab"); await until(() => c.js(`document.querySelectorAll(".sw__item").length > 1`), "panel");
+    const n = await c.js(`document.querySelectorAll(".sw__item").length`), first = await at(); ok(first <= 1, `starts at ${first}`);
+    await key("tab"); await until(async () => (await at()) === (first + 1) % n, "one step per Tab");
+    await key("back"); await until(async () => (await at()) === first, "one step back");
+    await key("escape"); await until(() => c.js(`!document.querySelector(".sw")`), "cancelled");
   });
 
   console.log("Updates");

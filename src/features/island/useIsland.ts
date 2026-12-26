@@ -1,0 +1,79 @@
+import { useEffect, useRef, useState } from "react";
+import { colorOf } from "@/components/AppIcon";
+import type { IslandConfig } from "@/core/config";
+import { native, type NowPlaying, on } from "@/core/native";
+import { useRt } from "@/core/runtime";
+
+export type Moment = { kind: "volume"; level: number; muted: boolean } | { kind: "device"; name: string; joined: boolean };
+export interface Song extends NowPlaying { /** When `position` was read, for counting on in between. */ at: number }
+
+async function coverColor(src: string): Promise<string> {
+  const img = new Image();
+  img.src = src;
+  await img.decode();
+  return colorOf(img);
+}
+/** The current track. The cover is large, so it is read once per track. */
+export function useSong(active: boolean) {
+  const [song, setSong] = useState<Song | null>(null);
+  const [cover, setCover] = useState<{ src: string | null; color: string }>({ src: null, color: "#ffffff" });
+  const track = useRef("");
+  const refresh = useRef<() => void>(() => {});
+  useEffect(() => {
+    if (!active) { setSong(null); track.current = ""; return; }
+    let live = true;
+    const loadCover = async (key: string, before: string | null, retry: number) => {
+      const src = (await native.status(["media"])).media.value?.art ?? null;
+      if (!live || track.current !== key) return;
+      // Players often publish the title first and the cover a moment later.
+      if ((!src || src === before) && retry) return void setTimeout(() => void loadCover(key, before, retry - 1).catch(() => {}), 900);
+      setCover({ src, color: src ? await coverColor(src).catch(() => "#ffffff") : "#ffffff" });
+    };
+    const read = async () => {
+      const m = (await native.status(["mediaInfo"])).mediaInfo.value;
+      if (!live) return;
+      setSong(m?.title ? { ...m, at: Date.now() } : null);
+      const key = m?.title ? `${m.app}|${m.title}|${m.artist}` : "";
+      if (key === track.current) return;
+      track.current = key;
+      let before: string | null = null;
+      setCover((c) => { before = c.src; return key ? c : { src: null, color: "#ffffff" }; });
+      if (key) void loadCover(key, before, 2).catch(() => {});
+    };
+    refresh.current = () => void read().catch(() => {});
+    refresh.current();
+    const t = setInterval(refresh.current, 1500);
+    return () => { live = false; clearInterval(t); };
+  }, [active]);
+  return { song, cover, refresh: () => refresh.current() };
+}
+/** Short-lived events: volume changes and Bluetooth devices coming and going. */
+export function useMoment(cfg: IslandConfig): Moment | null {
+  const [m, setM] = useState<Moment | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => {
+    if (!cfg.on) return;
+    const show = (x: Moment, ms: number) => { setM(x); clearTimeout(timer.current); timer.current = setTimeout(() => setM(null), ms); };
+    let dead = false;
+    const stops: (() => void)[] = [() => clearTimeout(timer.current)];
+    if (cfg.volume) void on<{ level: number; muted: boolean }>("volume", (v) => { if (!useRt.getState().control) show({ kind: "volume", ...v }, 1700); }).then((s) => (dead ? s() : stops.push(s)));
+    if (cfg.devices) {
+      let known: string[] | null = null;
+      const read = async () => {
+        const b = (await native.status(["bluetooth"])).bluetooth;
+        if (dead || !b.available) return;
+        const now = b.value?.devices ?? [], old = known;
+        known = now;
+        if (!old) return;
+        const joined = now.find((d) => !old.includes(d)), left = old.find((d) => !now.includes(d));
+        if (joined ?? left) show({ kind: "device", name: (joined ?? left)!, joined: !!joined }, 3200);
+      };
+      const run = () => void read().catch(() => {});
+      run();
+      const t = setInterval(run, 5000);
+      stops.push(() => clearInterval(t));
+    }
+    return () => { dead = true; stops.forEach((s) => s()); setM(null); };
+  }, [cfg.on, cfg.volume, cfg.devices]);
+  return m;
+}

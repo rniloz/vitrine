@@ -5,6 +5,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { clamp } from "@/core/color";
 import { useDnd } from "@/core/dnd";
 import { closeMenu, dismissToast, useRt } from "@/core/runtime";
+import { useSection } from "@/core/store";
 import { wake } from "@/core/surfaces";
 import { AppIcon } from "./AppIcon";
 import { Glass } from "./Glass";
@@ -59,7 +60,10 @@ export function ContextMenu() {
   );
 }
 export function Toasts() {
-  const toasts = useRt((s) => s.toasts);
+  const all = useRt((s) => s.toasts);
+  const island = useSection("island");
+  // The island shows them instead when it is on.
+  const toasts = island.on && island.messages ? [] : all;
   return (
     <div className="toasts" role="status" aria-live="polite">
       <AnimatePresence>

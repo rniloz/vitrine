@@ -112,6 +112,9 @@ pub struct NowPlaying {
     pub can_next: bool,
     pub can_prev: bool,
     pub art: Option<String>,
+    /// Seconds into the track right now, and its length, when the player reports them.
+    pub position: Option<f64>,
+    pub duration: Option<f64>,
 }
 #[derive(Serialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]

@@ -10,6 +10,7 @@ pub mod overlay;
 pub mod radios;
 pub mod running;
 pub mod shell;
+pub mod switcher;
 pub mod theme;
 pub mod wallpaper;
 

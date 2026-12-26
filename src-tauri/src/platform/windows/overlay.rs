@@ -217,6 +217,7 @@ pub fn watch(app: AppHandle) {
                     let shell = matches!(cls.as_str(), "Shell_TrayWnd" | "Shell_SecondaryTrayWnd" | "");
                     if pid != me && !desktop && !shell {
                         o.last_app.store(last_fg, Relaxed);
+                        running::note_used(GetAncestor(fg, GA_ROOTOWNER).0 as isize);
                     }
                     let _ = win.emit_to("overlay", "foreground", serde_json::json!({ "own": pid == me, "desktop": desktop || shell }));
                     if !covered && !o.user_hidden.load(Relaxed) {

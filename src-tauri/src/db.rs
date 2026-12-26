@@ -11,7 +11,7 @@ use std::sync::Mutex;
 pub const SCHEMA_VERSION: i64 = 1;
 /// The config sections a profile consists of. Anything else is rejected.
 pub const SECTIONS: &[&str] =
-    &["appearance", "dock", "bar", "icons", "library", "wallpaper", "control", "windows", "search", "shortcuts", "general"];
+    &["appearance", "dock", "bar", "island", "switcher", "icons", "library", "wallpaper", "control", "windows", "search", "shortcuts", "general"];
 
 pub struct Db(Mutex<Connection>);
 
