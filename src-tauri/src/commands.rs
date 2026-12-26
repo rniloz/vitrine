@@ -303,6 +303,7 @@ pub async fn status(parts: Vec<String>) -> Result<HashMap<String, Value>> {
                 "wifi" => json!(os::radios::wifi()),
                 "bluetooth" => json!(os::radios::bluetooth()),
                 "battery" => json!(os::display::battery()),
+                "phone" => json!(os::phone::get()),
                 "display" => json!(os::display::list()),
                 "media" => json!(os::media::now_playing(true)),
                 "mediaInfo" => json!(os::media::now_playing(false)),
@@ -376,8 +377,9 @@ pub fn overlay_regions(o: S<Overlay>, regions: Vec<Rect>, capture_all: bool) {
 }
 #[allow(clippy::too_many_arguments)]
 #[tauri::command]
-pub fn overlay_options(app: AppHandle, o: S<Overlay>, hide_fullscreen: bool, replace_taskbar: bool, monitor: Option<String>, reserve_edge: String, reserve_px: i32, bar_px: i32) -> Result<()> {
+pub fn overlay_options(app: AppHandle, o: S<Overlay>, hide_fullscreen: bool, island_fullscreen: bool, replace_taskbar: bool, monitor: Option<String>, reserve_edge: String, reserve_px: i32, bar_px: i32) -> Result<()> {
     o.hide_fullscreen.store(hide_fullscreen, Relaxed);
+    o.island_fullscreen.store(island_fullscreen, Relaxed);
     if replace_taskbar {
         crate::spawn_taskbar_guard();
     }
@@ -424,6 +426,25 @@ pub fn live_surfaces(b: S<Backdrop>, surfaces: Vec<Surface>) {
 #[tauri::command]
 pub fn quit(app: AppHandle) {
     app.exit(0);
+}
+/// Installs a newer release over this one, reporting percent done.
+#[tauri::command]
+pub async fn update_install(app: AppHandle, version: String, channel: Channel<u8>) -> Result<()> {
+    static BUSY: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let current = app.package_info().version.to_string();
+    bg(move || {
+        let _one = BUSY.try_lock().map_err(|_| AppError::new("An update is already being installed."))?;
+        crate::updater::install(&version, &current, |p| {
+            let _ = channel.send(p);
+        })
+    })
+    .await
+}
+#[tauri::command]
+pub fn update_restart(app: AppHandle) -> Result<()> {
+    crate::updater::relaunch()?;
+    app.exit(0);
+    Ok(())
 }
 
 // ---------- shortcuts & autostart ----------

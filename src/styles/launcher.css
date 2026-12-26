@@ -139,4 +139,5 @@
 /* Update notification */
 .updatewrap { position: fixed; z-index: 9700; width: 446px; } .update { display: flex; align-items: flex-start; gap: 13px; padding: 16px 12px 16px 16px; }
 .update > div:not(.glass__body, .glass__edge) { flex: 1; } .update b { font-size: var(--t-lg); } .update p { margin: 3px 0 12px; color: var(--text-2); } .update__buttons { display: flex; gap: 6px; flex-wrap: wrap; }
+.update__bar { height: 6px; margin: 4px 0 6px; border-radius: 3px; overflow: hidden; background: color-mix(in srgb, currentColor 18%, transparent); } .update__bar i { display: block; height: 100%; border-radius: 3px; background: var(--accent); transition: width .2s; }
 .update__icon { display: grid; place-items: center; width: 40px; height: 40px; flex: none; border-radius: 12px; background: var(--accent); color: var(--on-accent); }

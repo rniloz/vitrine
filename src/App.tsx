@@ -73,7 +73,9 @@ function useLauncher() {
       document.documentElement.toggleAttribute("data-outside", !inside);
       if (!inside) window.dispatchEvent(new Event("vitrine:pointer-out"));
     });
+    sub<boolean>("fullscreen", (fullscreen) => { useRt.setState({ fullscreen }); wake(900); });
     sub<{ own: boolean; desktop: boolean }>("foreground", (f) => {
+      useRt.setState({ ownFront: f.own });
       void refreshRunning();
       if (f.own) return;
       useRt.setState({ search: false, control: false, calendar: null });
@@ -128,6 +130,7 @@ function Effects() {
   const a = useSection("appearance"), dock = useSection("dock");
   // The desktop itself only changes on Apply, never while previewing.
   const wall = useConfig((s) => s.config.wallpaper), general = useConfig((s) => s.config.general), shortcuts = useConfig((s) => s.config.shortcuts), saved = useConfig((s) => s.config.dock);
+  const islandFullscreen = useConfig((s) => s.config.island.on && s.config.island.fullscreen);
   const { systemWallpaper, animations, metrics } = useRt();
   const booted = useConfig((s) => s.profile > 0);
   const bar = useSection("bar"), savedBar = useConfig((s) => s.config.bar);
@@ -193,8 +196,8 @@ function Effects() {
   const replaceTaskbar = general.replaceTaskbar && !dockHidden;
   const px = (saved.reserve || replaceTaskbar) && !saved.autoHide && !dockHidden ? Math.round(((saved.iconSize + saved.padding * 2) * saved.scale + saved.margin * 2) * (metrics?.scale ?? 1)) : 0;
   useEffect(() => {
-    if (booted) native.overlayOptions({ hideFullscreen: general.hideFullscreen, replaceTaskbar, monitor: general.monitor, reserveEdge: saved.edge, reservePx: px, barPx }).then(refreshMetrics).catch(() => {});
-  }, [booted, general.hideFullscreen, general.monitor, replaceTaskbar, saved.edge, px, barPx]);
+    if (booted) native.overlayOptions({ hideFullscreen: general.hideFullscreen, islandFullscreen, replaceTaskbar, monitor: general.monitor, reserveEdge: saved.edge, reservePx: px, barPx }).then(refreshMetrics).catch(() => {});
+  }, [booted, general.hideFullscreen, islandFullscreen, general.monitor, replaceTaskbar, saved.edge, px, barPx]);
   useEffect(() => {
     if (!booted) return;
     const f = () => void native.applyShortcuts(useConfig.getState().config.shortcuts).then((shortcutErrors) => useRt.setState({ shortcutErrors })).catch(() => {});
@@ -209,11 +212,14 @@ export function App() {
   useLauncher();
   const motionPref = useSection("appearance").motion, animations = useRt((s) => s.animations);
   const ready = useRt((s) => !!s.metrics);
+  const fullscreen = useRt((s) => s.fullscreen);
+  // Windows stay mounted, so nothing in them is lost meanwhile.
+  const away = useRt((s) => s.fullscreen && !s.ownFront);
   const reduced = motionPref === "reduced" || (motionPref === "system" && !animations);
   return (
     <MotionConfig reducedMotion={reduced ? "always" : "never"}>
       <Effects />
-      {ready && <><MenuBar /><Windows /><Dock /><WindowPicker /><ControlCenter /><Calendar /><Search /><Island /><Switcher /><UpdateCard /><ContextMenu /><Toasts /><DragLayer /></>}
+      {ready && <>{!fullscreen && <MenuBar />}<div style={{ display: away ? "none" : "contents" }}><Windows /></div>{!fullscreen && <><Dock /><WindowPicker /></>}<ControlCenter /><Calendar /><Search /><Island /><Switcher />{!fullscreen && <UpdateCard />}<ContextMenu /><Toasts /><DragLayer /></>}
     </MotionConfig>
   );
 }

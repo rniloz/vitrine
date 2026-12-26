@@ -1,12 +1,12 @@
 /** Session state: what is detected, open or in progress. Never persisted. */
 import type { LucideIcon } from "lucide-react";
 import { create } from "zustand";
-import type { AppEntry, Asset, DesktopPicture, Metrics, RunningWindow, Usage } from "./native";
+import type { AppEntry, Asset, DesktopPicture, Metrics, Phone, RunningWindow, Usage } from "./native";
 
 export interface MenuItem { label: string; icon?: LucideIcon; run?: () => void; danger?: boolean; disabled?: boolean; note?: string; checked?: boolean; separator?: boolean }
 export interface Toast { id: number; text: string; kind: "info" | "error" }
 export interface App extends AppEntry { originalName: string; realPath: string | null; missing?: boolean }
-export interface UpdateInfo { version: string; download: string; page: string; notes: string }
+export interface UpdateInfo { version: string; page: string; notes: string }
 export type BackdropMode = "image" | "canvas";
 
 interface RtState {
@@ -28,6 +28,10 @@ interface RtState {
   search: boolean;
   control: boolean;
   dockHidden: boolean;
+  /** A full-screen app is in front and only the island stays over it. */
+  fullscreen: boolean;
+  /** Vitrine itself has the focus. */
+  ownFront: boolean;
   menu: { x: number; y: number; items: MenuItem[]; title?: string } | null;
   /** Window picker of an app, next to the dock icon it belongs to. */
   picker: { id: string; x: number; y: number; hover?: boolean } | null;
@@ -37,7 +41,11 @@ interface RtState {
   controlTop: boolean;
   /** Main colours of the current wallpaper. */
   palette: string[];
+  /** The connected iPhone, while the island follows it. */
+  phone: Phone | null;
   update: UpdateInfo | null;
+  /** Percent downloaded while an update installs; 100 also covers the restart. */
+  updating: number | null;
   toasts: Toast[];
   launching: Record<string, number>;
   /** Bumped when the backdrop brightness map changes. */
@@ -48,7 +56,7 @@ interface RtState {
 }
 export const useRt = create<RtState>(() => ({
   installed: [], scan: "loading", scanError: "", importedIcons: {}, apps: [], byId: new Map(), running: [], usage: [], assets: [], metrics: null,
-  systemWallpaper: { path: null, foreign: false, color: "#1d2433" }, systemDark: false, animations: true, dataDir: "", search: false, control: false, dockHidden: false, menu: null, picker: null, calendar: null, controlTop: false, palette: [], update: null, toasts: [], launching: {}, tones: 0, liveTone: null, shortcutErrors: {},
+  systemWallpaper: { path: null, foreign: false, color: "#1d2433" }, systemDark: false, animations: true, dataDir: "", search: false, control: false, dockHidden: false, fullscreen: false, ownFront: false, menu: null, picker: null, calendar: null, controlTop: false, palette: [], phone: null, update: null, updating: null, toasts: [], launching: {}, tones: 0, liveTone: null, shortcutErrors: {},
 }));
 
 let toastId = 0;

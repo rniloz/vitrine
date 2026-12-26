@@ -1,9 +1,9 @@
-/** Looks for a newer release on GitHub. Nothing is downloaded or installed
- *  without the user, and no information about this PC is sent. */
+/** Looks for a newer release on GitHub and installs it when the user says so.
+ *  No information about this PC is sent. */
 import { getVersion } from "@tauri-apps/api/app";
-import { native } from "./native";
+import { errorText, native } from "./native";
 import { type UpdateInfo, toast, useRt } from "./runtime";
-import { update, useConfig } from "./store";
+import { flushAll, update, useConfig } from "./store";
 
 const REPO = "rniloz/vitrine";
 const DOWNLOADS = `https://github.com/${REPO}/releases/download/`;
@@ -15,17 +15,18 @@ export function newer(a: string, b: string): boolean {
   const i = x.findIndex((n, k) => n !== y[k]);
   return i >= 0 && x[i] > y[i];
 }
-/** Reads GitHub's answer, accepting only an installer from our own releases. */
+/** Reads GitHub's answer, accepting only files from our own releases. */
 export function readRelease(raw: unknown): UpdateInfo | null {
   const r = raw as { tag_name?: unknown; body?: unknown; draft?: unknown; prerelease?: unknown; assets?: { browser_download_url?: unknown }[] } | null;
   if (typeof r?.tag_name !== "string" || !parse(r.tag_name) || r.draft || r.prerelease || !Array.isArray(r.assets)) return null;
-  const url = r.assets.map((a) => a?.browser_download_url).find((u): u is string => typeof u === "string" && u.startsWith(DOWNLOADS) && u.endsWith("-setup.exe"));
-  if (!url) return null;
-  return { version: r.tag_name.replace(/^v/, ""), download: url, page: `https://github.com/${REPO}/releases/tag/${encodeURIComponent(r.tag_name)}`, notes: typeof r.body === "string" ? r.body.slice(0, 600) : "" };
+  const ours = r.assets.map((a) => a?.browser_download_url).some((u) => typeof u === "string" && u.startsWith(DOWNLOADS) && /-(update\.zip|setup\.exe)$/.test(u));
+  if (!ours) return null;
+  return { version: r.tag_name.replace(/^v/, ""), page: `https://github.com/${REPO}/releases/tag/${encodeURIComponent(r.tag_name)}`, notes: typeof r.body === "string" ? r.body.slice(0, 600) : "" };
 }
 /** Returns a sentence for the Settings page; also raises the notification. */
 export async function checkForUpdates(manual = false): Promise<string> {
   const { general } = useConfig.getState().config;
+  if (useRt.getState().updating !== null) return "An update is being installed.";
   if (!manual && !general.updates) return "";
   const r = await fetch(`https://api.github.com/repos/${REPO}/releases/latest`, { headers: { Accept: "application/vnd.github+json" }, cache: "no-store", credentials: "omit", referrerPolicy: "no-referrer" });
   if (r.status === 404) return "No published version was found.";
@@ -45,13 +46,23 @@ export function startUpdateChecks() {
   const first = setTimeout(run, 6000), every = setInterval(run, 6 * 3600_000);
   return () => { clearTimeout(first); clearInterval(every); };
 }
-export async function downloadUpdate(u: UpdateInfo) {
+/** Downloads the new program, puts it in place and restarts into it. */
+export async function installUpdate(u: UpdateInfo) {
+  if (useRt.getState().updating !== null) return;
+  useRt.setState({ updating: 0 });
   try {
-    await native.open(u.download);
-    useRt.setState({ update: null });
-    toast("Downloading in your browser. Quit Vitrine, then run the installer.");
+    await native.installUpdate(u.version, (updating) => useRt.setState({ updating }));
   } catch (e) {
-    toast(String(e), "error");
+    useRt.setState({ updating: null });
+    toast(errorText(e), "error");
+    return;
+  }
+  try {
+    await flushAll();
+    await native.restartUpdated();
+  } catch {
+    useRt.setState({ updating: null, update: null });
+    toast("The update is installed. Quit Vitrine and open it again to use it.", "error");
   }
 }
 export const skipUpdate = (u: UpdateInfo) => { update("general", { skipVersion: u.version }); useRt.setState({ update: null }); };

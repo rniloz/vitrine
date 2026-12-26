@@ -132,6 +132,8 @@ const island = obj({
   on: bool(true),
   look: oneOf("black", ["black", "glass", "accent"]),
   idle: oneOf("pill", ["pill", "hidden"]),
+  fullscreen: bool(false),
+  phone: bool(true),
   open: oneOf("hover", ["hover", "click"]),
   scale: num(1, 0.8, 1.5),
   offset: num(8, 0, 60),

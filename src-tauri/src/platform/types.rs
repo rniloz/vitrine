@@ -88,6 +88,14 @@ pub struct Bluetooth {
 }
 #[derive(Serialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
+pub struct Phone {
+    pub name: String,
+    /// Apple's identifier, such as "iPhone17,1".
+    pub model: Option<String>,
+    pub battery: Option<u8>,
+}
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
 pub struct Battery {
     pub percent: u8,
     pub charging: bool,
