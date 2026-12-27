@@ -100,7 +100,7 @@ pub fn recycle_bin() -> Cap<RecycleBin> {
     }
 }
 
-fn tray() -> Option<HWND> {
+pub fn tray() -> Option<HWND> {
     unsafe { FindWindowW(w!("Shell_TrayWnd"), PCWSTR::null()).ok().filter(|h| !h.is_invalid()) }
 }
 fn appbar(h: HWND) -> APPBARDATA {

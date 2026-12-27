@@ -393,12 +393,10 @@ pub fn overlay_options(app: AppHandle, o: S<Overlay>, hide_fullscreen: bool, isl
     let w = overlay(&app)?;
     crate::place(&w, monitor.as_deref())?;
     if let Ok(h) = w.hwnd() {
-        let m = os::overlay::monitor_rect(h);
-        // Windows still keeps the hidden taskbar's strip free; only add the rest.
-        let kept = if replace_taskbar { os::shell::taskbar_reservation(m, &reserve_edge) } else { 0 };
-        os::shell::reserve(h, m, &reserve_edge, (reserve_px - kept).clamp(0, 400));
-        if let Some(b) = os::shell::menu_bar_window() {
-            os::shell::reserve(b, m, "top", bar_px.clamp(0, 120));
+        let r = os::overlay::Reserved { edge: reserve_edge, dock: reserve_px.clamp(0, 400), bar: bar_px.clamp(0, 120), replace_taskbar };
+        os::overlay::reserve_edges(h, &r);
+        if let Ok(mut kept) = o.reserved.lock() {
+            *kept = Some(r);
         }
     }
     Ok(())
