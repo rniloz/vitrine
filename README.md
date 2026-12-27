@@ -113,6 +113,7 @@ node scripts/e2e.mjs src-tauri\target\debug\vitrine.exe
 node scripts/e2e-update.mjs old\vitrine.exe new\vitrine.exe   # a debug build and a newer one
 node scripts/e2e-photos.mjs src-tauri\target\debug\vitrine.exe   # sends photos through a headless Edge
 node scripts/e2e-reserve.mjs src-tauri\target\debug\vitrine.exe
+node scripts/e2e-capture.mjs src-tauri\target\debug\vitrine.exe   # shows a pink box behind the dock for a few seconds
 node scripts/e2e-desktop.mjs src-tauri\target\debug\vitrine.exe   # shows the desktop for a few seconds
 node scripts/e2e-fullscreen.mjs src-tauri\target\debug\vitrine.exe   # covers the screen for a few seconds
 ```
@@ -170,7 +171,7 @@ tests/                    Unit tests
 - **Do Not Disturb** can't be switched. Windows has no public API for it, so the panel is marked unavailable and opens the Windows settings page.
 - **Brightness** depends on the monitor. Some accept the command and ignore it, often because of HDR or a locked picture mode. Vitrine notices and says so.
 - **Wi-Fi names** need Location access for desktop apps on recent Windows 11 versions. Without it the panel only shows that you're connected. Joining networks opens Windows Settings.
-- **Glass shows the wallpaper**, like Windows' own Mica. Turn on Blur what's behind in Studio > Themes to blur the apps behind it too. It uses more power while things move behind the glass, and Windows then leaves Vitrine out of screenshots and screen sharing.
+- **Glass shows the wallpaper**, like Windows' own Mica. Turn on Blur what's behind in Studio > Themes to blur the apps behind it too. It uses more power while things move behind the glass.
 - **The live wallpaper layer**, needed for videos, covers desktop icons, and pressing Win+D covers it.
 - **If a wallpaper program such as Wallpaper Engine is running**, a wallpaper set through Windows stays hidden behind it. Use the live layer.
 - **A slideshow or Spotlight wallpaper** comes back as its last picture when you restore the original.
