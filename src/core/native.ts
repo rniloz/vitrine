@@ -22,6 +22,8 @@ export interface Phone { name: string; model: string | null; battery: number | n
 export interface PhotoOffer { id: string; from: string; count: number; name: string | null; total: number; got: number; ready: boolean; thumb: string | null }
 export interface PhotoState { on: boolean; listening: boolean; allowed: boolean; url: string | null; qr: string | null; qrSize: number; folder: string; error: string | null }
 export interface SavedPhotos { folder: string; files: string[] }
+/** Shares between 0 and 1. */
+export interface PcLoad { cpu: number; memory: number; disk: number }
 export interface DeviceBattery { name: string; battery: number }
 /** An app that is using the microphone. */
 export interface Call { name: string; file: string; path: string | null; since: number; muted: boolean }
@@ -31,7 +33,7 @@ export interface NowPlaying { title: string; artist: string; app: string; playin
 export interface RecycleBin { items: number; bytes: number }
 export interface Status {
   volume: Cap<Volume>; brightness: Cap<Brightness>; wifi: Cap<Wifi>; bluetooth: Cap<Bluetooth>; battery: Cap<Battery>; phone: Cap<Phone>; batteries: DeviceBattery[]; call: Call | null;
-  display: Cap<Display[]>; media: Cap<NowPlaying>; mediaInfo: Cap<NowPlaying>; recycle: Cap<RecycleBin>; dark: boolean;
+  display: Cap<Display[]>; media: Cap<NowPlaying>; mediaInfo: Cap<NowPlaying>; recycle: Cap<RecycleBin>; dark: boolean; pc: PcLoad;
 }
 /** `foreign`: another program draws the desktop, not Windows. */
 export interface DesktopPicture { path: string | null; foreign: boolean; color: string }
@@ -53,7 +55,8 @@ export const native = {
   systemWallpaper: () => invoke<DesktopPicture>("wallpaper_system"),
   applyWallpaper: (spec: BakeSpec) => invoke<void>("wallpaper_apply", { spec }),
   restoreWallpaper: () => invoke<void>("wallpaper_restore"),
-  stage: (on: boolean) => invoke<void>("stage_set", { on }),
+  stage: (on: boolean, solid: boolean) => invoke<void>("stage_set", { on, solid }),
+  stageRegions: (regions: Rect[]) => invoke<void>("stage_regions", { regions }),
   scanApps: () => invoke<AppEntry[]>("apps_scan"),
   appIcons: (ids: string[]) => invoke<[string, string | null, string | null][]>("apps_icons", { ids }),
   importApp: (path: string) => invoke<{ entry: AppEntry; realPath: string | null }>("app_import", { path }),

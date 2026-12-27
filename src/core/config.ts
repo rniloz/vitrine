@@ -265,6 +265,48 @@ export const WEB = ["off", "duckduckgo", "google", "bing"] as const;
 const search = obj({ files: bool(true), settings: bool(true), commands: bool(true), history: bool(true), web: oneOf("duckduckgo", WEB), custom: arr(command, 200) });
 export type SearchConfig = Infer<typeof search>;
 
+export const WIDGET_KINDS = ["clock", "music", "calendar", "weather", "pc", "note"] as const;
+export type WidgetKind = (typeof WIDGET_KINDS)[number];
+/** The first one is the default. */
+export const WIDGET_STYLES: Record<WidgetKind, { id: string; name: string }[]> = {
+  clock: [{ id: "day", name: "Big day" }, { id: "digital", name: "Digital" }, { id: "stack", name: "Stacked" }, { id: "analog", name: "Analog" }],
+  music: [{ id: "disc", name: "Record" }, { id: "cover", name: "Cover" }], calendar: [{ id: "month", name: "Month" }], weather: [{ id: "now", name: "Now" }], pc: [{ id: "rings", name: "Rings" }], note: [{ id: "text", name: "Text" }],
+};
+export const WIDGET_FONTS = [{ id: "round", name: "Rounded" }, { id: "system", name: "Windows" }, { id: "serif", name: "Serif" }, { id: "mono", name: "Mono" }] as const;
+const widgetShape = obj({
+  id: str("", 40),
+  kind: oneOf("clock", WIDGET_KINDS),
+  style: str("", 20),
+  /** Share of the free space to the left and above. */
+  x: num(0.5, 0, 1),
+  y: num(0.5, 0, 1),
+  scale: num(1, 0.5, 3),
+  color: color("#ffffff"),
+  opacity: num(1, 0.2, 1),
+  font: oneOf("round", ["round", "system", "serif", "mono"]),
+  panel: oneOf("none", ["none", "dark", "light"]),
+  shadow: bool(true),
+  seconds: bool(false),
+  lang: oneOf("system", ["system", "en"]),
+  /** The note itself, or the name of the city. */
+  text: str("", 500),
+  lat: opt(num(0, -90, 90)),
+  lon: opt(num(0, -180, 180)),
+});
+export type Widget = Infer<typeof widgetShape>;
+const widget = (v: unknown): Widget => {
+  const w = widgetShape(v), all = WIDGET_STYLES[w.kind];
+  return all.some((s) => s.id === w.style) ? w : { ...w, style: all[0].id };
+};
+const widgets = obj({
+  on: bool(true),
+  list: (v: unknown): Widget[] => {
+    const seen = new Set<string>();
+    return arr(widget, 12)(v).filter((w) => w.id && !seen.has(w.id) && seen.add(w.id));
+  },
+});
+export type WidgetsConfig = Infer<typeof widgets>;
+
 export const SHORTCUT_ACTIONS = ["search", "library", "control", "studio", "dock"] as const;
 export type ShortcutAction = (typeof SHORTCUT_ACTIONS)[number];
 const shortcuts = obj({
@@ -290,7 +332,7 @@ const switcher = obj({
 });
 export type SwitcherConfig = Infer<typeof switcher>;
 
-export const SCHEMA = { appearance, dock, bar, island, switcher, icons, library, wallpaper, control, windows, search, shortcuts, general };
+export const SCHEMA = { appearance, dock, bar, island, switcher, icons, library, wallpaper, widgets, control, windows, search, shortcuts, general };
 export type SectionId = keyof typeof SCHEMA;
 export type Config = { [K in SectionId]: Infer<(typeof SCHEMA)[K]> };
 export const SECTION_IDS = Object.keys(SCHEMA) as SectionId[];

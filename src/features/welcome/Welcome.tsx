@@ -1,13 +1,15 @@
 /** Full-screen presentation: the introduction and what's new. */
 import { Bluetooth, Check, ChevronLeft, ChevronRight, Moon, Search as SearchIcon, Sun, SunMoon, Volume2, Wifi, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
-import { type CSSProperties, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { type CSSProperties, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AppIcon } from "@/components/AppIcon";
 import { PhoneImage } from "@/components/Phone";
 import { native } from "@/core/native";
-import { endShow, NEWS, type Show } from "@/core/news";
+import { endShow, NEWS, type Show, slidesSince } from "@/core/news";
+import { addWidget, newWidget } from "@/core/widgets";
+import { Shell } from "@/features/widgets/faces";
 import { useRt } from "@/core/runtime";
-import { update, useSection } from "@/core/store";
+import { update, useConfig, useSection } from "@/core/store";
 import { wake } from "@/core/surfaces";
 import { DeviceCard, TimerCard } from "@/features/island/cards";
 import { OfferCard } from "@/features/island/photos";
@@ -109,27 +111,51 @@ function PhoneDemo() {
   return <motion.div className="show__phone" initial={{ y: 60, rotate: -6 }} animate={{ y: 0, rotate: 0 }} transition={{ type: "spring", stiffness: 90, damping: 14 }}><PhoneImage model={p?.model ?? null} height={250} /></motion.div>;
 }
 
-interface Slide { title: string; text: string; demo: ReactNode; keys?: string[] }
+const CLOCKS = [{ id: "day", name: "Big day" }, { id: "digital", name: "Digital" }, { id: "stack", name: "Stacked" }, { id: "analog", name: "Analog" }];
+function ClockDemo() {
+  const bar = useSection("bar"), mine = useConfig((s) => s.config.widgets.list), [style, setStyle] = useState("day"), [added, setAdded] = useState<string | null>(null);
+  const w = useMemo(() => newWidget("clock", { style, scale: style === "day" ? 0.9 : 1 }), [style]), there = mine.some((x) => x.id === added);
+  return (
+    <>
+      <div className="show__sky show__sky--center"><Hills night /><Shell w={w} bar={bar} idle={false} /></div>
+      <Choice label="Clock style" value={style} options={CLOCKS} onPick={setStyle} />
+      <button type="button" className="show__side" disabled={there} onClick={() => setAdded(addWidget("clock", { style }))}>{there ? "Added to your wallpaper" : "Add it to my wallpaper"}</button>
+    </>
+  );
+}
+function MusicDemo() {
+  const at = 0.2 + (useBeat(1000) % 40) / 60;
+  return <div className="show__sky show__sky--center"><Hills night /><div className="wg" data-font="round" data-shadow style={{ fontSize: 17, color: "#fff" }}><div className="wg__music" data-style="disc" data-playing><span className="wg__cover"><span className="show__art" /></span><div><b>Your music</b><small>From any player</small><div className="wg__bar" style={{ "--at": at } as CSSProperties}><i /><u /></div></div></div></div></div>;
+}
+function KindsDemo() {
+  const bar = useSection("bar"), n = useBeat(2600) % 2;
+  const w = useMemo(() => [newWidget("calendar"), newWidget("pc", { panel: "dark" })], []);
+  return <div className="show__sky show__sky--center"><Hills /><AnimatePresence mode="wait"><motion.div key={n} className="show__face" initial={{ opacity: 0, scale: 0.92 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.96 }} transition={{ duration: 0.25 }}><Shell w={w[n]} bar={bar} idle={false} base={15} /></motion.div></AnimatePresence></div>;
+}
+
+interface Slide { since: string; title: string; text: string; demo: ReactNode; keys?: string[] }
 const SLIDES: Record<Show, Slide[]> = {
   intro: [
-    { title: "This is Vitrine.", text: "A glass desktop for Windows. Here’s a quick tour.", demo: <DockDemo /> },
-    { title: "Dock.", text: "Your apps, one click away. Drop a program on it to add it, or right-click it for options.", demo: <DockDemo /> },
-    { title: "Search.", text: "Finds apps, files and settings. It also does sums and starts timers.", demo: <SearchDemo />, keys: ["Alt", "Space"] },
-    { title: "Island.", text: "Music, volume, timers, calls and headphones. Rest the pointer on it to open it.", demo: <IslandDemo /> },
-    { title: "Control.", text: "Wi-Fi, Bluetooth, sound and brightness in one place.", demo: <ControlDemo />, keys: ["Alt", "Shift", "C"] },
-    { title: "iPhone.", text: "Pair it in Settings to see its battery, and send photos to this PC.", demo: <PhoneDemo /> },
-    { title: "Yours.", text: "Pick a look now. The Appearance Studio changes everything else.", demo: <LookDemo />, keys: ["Alt", "Shift", "S"] },
+    { since: "", title: "This is Vitrine.", text: "A glass desktop for Windows. Here’s a quick tour.", demo: <DockDemo /> },
+    { since: "", title: "Dock.", text: "Your apps, one click away. Drop a program on it to add it, or right-click it for options.", demo: <DockDemo /> },
+    { since: "", title: "Search.", text: "Finds apps, files and settings. It also does sums and starts timers.", demo: <SearchDemo />, keys: ["Alt", "Space"] },
+    { since: "", title: "Island.", text: "Music, volume, timers, calls and headphones. Rest the pointer on it to open it.", demo: <IslandDemo /> },
+    { since: "", title: "Control.", text: "Wi-Fi, Bluetooth, sound and brightness in one place.", demo: <ControlDemo />, keys: ["Alt", "Shift", "C"] },
+    { since: "", title: "iPhone.", text: "Pair it in Settings to see its battery, and send photos to this PC.", demo: <PhoneDemo /> },
+    { since: "", title: "Yours.", text: "Pick a look now. The Appearance Studio changes everything else.", demo: <LookDemo />, keys: ["Alt", "Shift", "S"] },
   ],
   news: [
-    { title: "What’s new.", text: "Vitrine 2.1 brings photos over from your iPhone, and two smaller things.", demo: <PhoneDemo /> },
-    { title: "Photos.", text: "Send them from your iPhone and accept them on the island. No cable, no app.", demo: <PhotosDemo /> },
-    { title: "Day and night.", text: "Give dark mode its own wallpaper in the Appearance Studio.", demo: <NightDemo /> },
-    { title: "Scroll.", text: "Scroll on a dock icon to go through its windows, then click to open one.", demo: <ScrollDemo /> },
+    { since: "2.2.0", title: "Widgets.", text: "Put a clock, music, weather and more on your wallpaper, behind your windows.", demo: <KindsDemo /> },
+    { since: "2.2.0", title: "Clock.", text: "Pick a style and add it. Drag it on the desktop to move it, or right-click it to edit.", demo: <ClockDemo /> },
+    { since: "2.2.0", title: "Music.", text: "The song that’s playing, with its cover and controls. Find all widgets in Settings.", demo: <MusicDemo /> },
+    { since: "2.1.0", title: "Photos.", text: "Send them from your iPhone and accept them on the island. No cable, no app.", demo: <PhotosDemo /> },
+    { since: "2.1.0", title: "Day and night.", text: "Give dark mode its own wallpaper in the Appearance Studio.", demo: <NightDemo /> },
+    { since: "2.1.0", title: "Scroll.", text: "Scroll on a dock icon to go through its windows, then click to open one.", demo: <ScrollDemo /> },
   ],
 };
 
 function Deck({ show }: { show: Show }) {
-  const slides = SLIDES[show], [i, setI] = useState(0), [dir, setDir] = useState(1);
+  const slides = useMemo(() => (show === "news" ? slidesSince(SLIDES.news) : SLIDES[show]), [show]), [i, setI] = useState(0), [dir, setDir] = useState(1);
   const last = i === slides.length - 1, next = useRef<HTMLButtonElement>(null);
   const go = useCallback((n: number) => { setDir(n); setI((x) => Math.max(0, Math.min(slides.length - 1, x + n))); }, [slides.length]);
   const done = useCallback(() => { endShow(); void native.releaseFocus().catch(() => {}); }, []);

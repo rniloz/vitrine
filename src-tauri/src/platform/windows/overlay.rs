@@ -187,7 +187,7 @@ pub fn prepare(w: &WebviewWindow) {
 }
 /// Lets clicks pass through the overlay, or stops them. Set directly because
 /// the windowing library rewrites all extended styles on every change.
-unsafe fn click_through(h: HWND, on: bool) {
+pub(super) unsafe fn click_through(h: HWND, on: bool) {
     let ex = GetWindowLongPtrW(h, GWL_EXSTYLE);
     let pass = (WS_EX_TRANSPARENT | WS_EX_LAYERED).0 as isize;
     let next = hidden_from_switcher(if on { ex | pass } else { ex & !pass });
@@ -205,7 +205,7 @@ fn monitor_info(h: HWND) -> MONITORINFO {
 pub fn monitor_rect(h: HWND) -> RECT {
     monitor_info(h).rcMonitor
 }
-unsafe fn is_fullscreen(h: HWND, m: RECT) -> bool {
+pub(super) unsafe fn is_fullscreen(h: HWND, m: RECT) -> bool {
     let mut r = RECT::default();
     if h.is_invalid() || GetWindowRect(h, &mut r).is_err() || matches!(running::class(h).as_str(), "Progman" | "WorkerW" | "XamlExplorerHostIslandWindow" | "Windows.UI.Core.CoreWindow") {
         return false;

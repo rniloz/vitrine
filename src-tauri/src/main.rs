@@ -8,6 +8,7 @@ mod platform;
 mod profiles;
 mod updater;
 
+use platform::desktop::Desktop;
 use platform::overlay::Overlay;
 use std::sync::atomic::Ordering::Relaxed;
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
@@ -65,6 +66,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     app.manage(photos.clone());
     std::thread::spawn(move || photos.start());
     app.manage(Overlay::default());
+    app.manage(Desktop::default());
     app.manage(platform::backdrop::Backdrop::default());
 
     let mut b = WebviewWindowBuilder::new(app, "overlay", WebviewUrl::App("index.html".into()))
@@ -85,6 +87,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     platform::overlay::prepare(&w);
     platform::overlay::watch(app.handle().clone());
     platform::overlay::keep_reserved(app.handle().clone());
+    platform::desktop::keep(app.handle().clone());
     platform::audio::watch(app.handle().clone());
     if let Ok(h) = w.hwnd() {
         platform::switcher::start(app.handle().clone(), h.0 as isize);
@@ -152,7 +155,7 @@ fn main() {
         .setup(setup)
         .invoke_handler(tauri::generate_handler![
             boot, config_save, profile_create, profile_rename, profile_delete, profile_activate, profile_reset, profile_export, profile_import,
-            asset_import, asset_remove, asset_palette, wallpaper_system, wallpaper_apply, wallpaper_restore, stage_set,
+            asset_import, asset_remove, asset_palette, wallpaper_system, wallpaper_apply, wallpaper_restore, stage_set, stage_regions,
             apps_scan, apps_icons, app_import, app_launch, windows_list, window_preview, window_action, files_search, file_icon, open_target, reveal, system_action,
             history_add, history_list, history_clear, status, volume_set, mic_mute, brightness_set, radio_set, media_control, windows_dark_set,
             taskbar_peek, metrics, overlay_regions, overlay_options, overlay_focus, overlay_release_focus, overlay_ready, live_glass,

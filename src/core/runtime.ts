@@ -45,6 +45,8 @@ interface RtState {
   phone: Phone | null;
   /** The presentation: the introduction or what's new. */
   show: "intro" | "news" | null;
+  /** Widget to edit when the settings open. */
+  widget: string | null;
   update: UpdateInfo | null;
   /** Percent downloaded while an update installs; 100 also covers the restart. */
   updating: number | null;
@@ -58,7 +60,7 @@ interface RtState {
 }
 export const useRt = create<RtState>(() => ({
   installed: [], scan: "loading", scanError: "", importedIcons: {}, apps: [], byId: new Map(), running: [], usage: [], assets: [], metrics: null,
-  systemWallpaper: { path: null, foreign: false, color: "#1d2433" }, systemDark: false, animations: true, dataDir: "", search: false, control: false, dockHidden: false, fullscreen: false, ownFront: false, menu: null, picker: null, calendar: null, controlTop: false, palette: [], phone: null, show: null, update: null, updating: null, toasts: [], launching: {}, tones: 0, liveTone: null, shortcutErrors: {},
+  systemWallpaper: { path: null, foreign: false, color: "#1d2433" }, systemDark: false, animations: true, dataDir: "", search: false, control: false, dockHidden: false, fullscreen: false, ownFront: false, menu: null, picker: null, calendar: null, controlTop: false, palette: [], phone: null, show: null, widget: null, update: null, updating: null, toasts: [], launching: {}, tones: 0, liveTone: null, shortcutErrors: {},
 }));
 
 let toastId = 0;

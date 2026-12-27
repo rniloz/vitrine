@@ -59,3 +59,6 @@
 .show__scroll { display: grid; justify-items: center; gap: 26px; } .show__scroll > div:first-child { display: flex; gap: 16px; }
 .show__scroll > div:first-child > span { display: block; width: 200px; height: 126px; border-radius: 14px; overflow: hidden; } .show__scroll > div:first-child > span[data-on] { box-shadow: 0 0 0 3px #fff; } .show__scroll .hills { width: 100%; height: 100%; }
 .show__side { height: 42px; padding: 0 20px; border-radius: 21px; font-weight: 600; background: rgb(255 255 255 / 0.14); } .show__side:hover { background: rgb(255 255 255 / 0.24); }
+.show__sky--center { display: grid; place-items: center; } .show__sky--center > *:not(.hills) { position: relative; } .show__art { display: block; width: 100%; height: 100%; }
+.show__side:disabled { opacity: 1; color: #6fd08c; }
+.show__sky--center .hills i:nth-child(1) { display: none; } .show .wg { text-align: left; }

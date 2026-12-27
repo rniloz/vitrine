@@ -120,7 +120,9 @@ try {
   const again = await until(async () => { const x = await c.js(`window.__TAURI_INTERNALS__.invoke("photos_state")`); return x.listening && x; }, "listening after a restart");
   ok(again.url === kept, "the code still works after a restart");
   await c.js(`window.__TAURI_INTERNALS__.invoke("photos_set", { on: false })`); await sleep(400);
-  ok(await fetch(kept, { signal: AbortSignal.timeout(3000) }).then(() => false, () => true), "turning it off closes the door");
+  const off = await c.js(`window.__TAURI_INTERNALS__.invoke("photos_state")`);
+  // The user's own Vitrine may listen as well; it doesn't know this code.
+  ok(!off.listening && (await fetch(kept, { signal: AbortSignal.timeout(3000) }).then((r) => r.status, () => 0)) !== 200, "turning it off closes the door");
 } catch (e) {
   code = 1;
   console.log(`  FAIL  ${e.message}`);

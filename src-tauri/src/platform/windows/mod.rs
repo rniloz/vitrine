@@ -4,6 +4,7 @@ pub mod backdrop;
 pub mod calls;
 pub mod capture;
 pub mod clipboard;
+pub mod desktop;
 pub mod devices;
 pub mod display;
 pub mod files;
