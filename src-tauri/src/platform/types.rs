@@ -1,6 +1,13 @@
 //! Platform-neutral data the UI consumes.
 use serde::{Deserialize, Serialize};
 
+/// Shares between 0 and 1.
+#[derive(Serialize, Clone, Debug)]
+pub struct PcLoad {
+    pub cpu: f64,
+    pub memory: f64,
+    pub disk: f64,
+}
 /// A system capability either carries a real reading or says why it can't.
 #[derive(Serialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]

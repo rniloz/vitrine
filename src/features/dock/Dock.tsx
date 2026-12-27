@@ -313,6 +313,7 @@ function dockMenu(e: React.MouseEvent) {
     { label: "", separator: true },
     { label: "Turn auto-hide on or off", run: () => update("dock", (d) => ({ autoHide: !d.autoHide })) },
     { label: "Add an app from a file", run: () => void pickApps().then((ids) => update("dock", (d) => ({ items: [...new Set([...d.items, ...ids])] }))) },
+    { label: "Desktop widgets", run: () => openWindow("settings", { props: { page: "widgets" } }) },
     { label: "Customize dock", run: () => openWindow("studio", { props: { page: "dock" } }) },
     { label: "Settings", run: () => openWindow("settings") },
     { label: "", separator: true },

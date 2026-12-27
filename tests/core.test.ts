@@ -11,7 +11,8 @@ import { rank, score } from "@/core/rank";
 import type { App } from "@/core/runtime";
 import { magnify, spring, step } from "@/core/spring";
 import { funnel, reversed } from "@/core/funnel";
-import { whatToShow } from "@/core/news";
+import { slidesSince, whatToShow } from "@/core/news";
+import { longDate, newWidget, ordinal, skyOf } from "@/core/widgets";
 import { clockText, left, parseTimer } from "@/core/timer";
 import { newer, readRelease } from "@/core/updates";
 import { fit, snapRect, snapZone } from "@/core/wm";
@@ -23,6 +24,27 @@ const entry = (o: Partial<AppEntry>): AppEntry => ({ id: "app:x", name: "X", kin
 const app = (o: Partial<App>): App => ({ ...entry(o), originalName: o.name ?? "X", realPath: o.path ?? null, ...o });
 const win = (o: Partial<RunningWindow>): RunningWindow => ({ hwnd: 1, title: "t", exe: "", aumid: null, minimized: false, foreground: false, ...o });
 
+describe("widgets", () => {
+  it("repairs broken ones and drops doubles", () => {
+    const l = parseConfig({ widgets: { list: [{ id: "a", kind: "clock", style: "nope", x: 9, scale: "big" }, { id: "a", kind: "note" }, { kind: "music" }, { id: "b", kind: "virus", lat: 500 }] } }).widgets.list;
+    expect(l.map((w) => [w.id, w.kind, w.style])).toEqual([["a", "clock", "day"], ["b", "clock", "day"]]);
+    expect([l[0].x, l[0].scale, l[1].lat]).toEqual([1, 1, 90]);
+  });
+  it("gives every new one its own id", () => {
+    const a = newWidget("music"), b = newWidget("music", { ...a, x: 0.3 });
+    expect(a.style).toBe("disc");
+    expect(b.id).not.toBe(a.id);
+    expect(b.x).toBe(0.3);
+  });
+  it("writes dates the way people do", () => {
+    expect([1, 2, 3, 4, 11, 12, 13, 21, 22, 23, 24, 31].map(ordinal)).toEqual(["1st", "2nd", "3rd", "4th", "11th", "12th", "13th", "21st", "22nd", "23rd", "24th", "31st"]);
+    expect(longDate(new Date(2026, 11, 24), "en-GB")).toBe("24th December 2026");
+    expect(longDate(new Date(2026, 11, 24), "pl-PL")).toBe("24 grudnia 2026");
+  });
+  it("groups weather codes", () => {
+    expect([0, 2, 3, 45, 61, 75, 80, 86, 95].map(skyOf)).toEqual(["sun", "partly", "cloud", "fog", "rain", "snow", "rain", "snow", "storm"]);
+  });
+});
 describe("dock scrolling", () => {
   it("steps through the windows from the one in front and wraps around", () => {
     const l = [win({ hwnd: 30 }), win({ hwnd: 10 }), win({ hwnd: 20, foreground: true })];
@@ -239,8 +261,10 @@ describe("presentation", () => {
     expect(whatToShow(null, true)).toBe("intro");
     expect(whatToShow(null, false)).toBe("news");
     expect(whatToShow("1.9.0", false)).toBe("news");
-    expect(whatToShow("2.1.0", false)).toBeNull();
-    expect(whatToShow("2.0.0", false)).toBe("news");
+    expect(whatToShow("2.2.0", false)).toBeNull();
+    expect(whatToShow("2.1.0", false)).toBe("news");
+    const all = [{ since: "2.2.0" }, { since: "2.1.0" }], since = (v: string | null) => slidesSince(all, v).map((s) => s.since);
+    expect([since("2.1.0"), since("2.0.0"), since(null), since("2.2.0")]).toEqual([["2.2.0"], ["2.2.0", "2.1.0"], ["2.2.0", "2.1.0"], ["2.2.0"]]);
     expect(whatToShow("9.0.0", false)).toBeNull();
   });
 });

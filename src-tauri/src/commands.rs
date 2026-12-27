@@ -3,6 +3,7 @@ use crate::db::{Asset, Db, Profile, Usage};
 use crate::error::{AppError, Result};
 use crate::media::{self, BakeSpec, Media};
 use crate::platform::backdrop::{Backdrop, Surface};
+use crate::platform::desktop::Desktop;
 use crate::platform::overlay::Overlay;
 use crate::photos::{OfferView, PhotoState, Photos, Saved};
 use crate::platform::{self as os, types::*};
@@ -171,9 +172,11 @@ pub async fn wallpaper_restore(app: AppHandle) -> Result<()> {
     })
     .await
 }
-/// Shows or hides the live wallpaper layer (needed for video).
+/// Shows or hides the layer on the desktop. `solid`: a live wallpaper fills it;
+/// otherwise it only carries widgets and the desktop shows through.
 #[tauri::command]
-pub async fn stage_set(app: AppHandle, on: bool) -> Result<()> {
+pub async fn stage_set(app: AppHandle, d: S<'_, Desktop>, on: bool, solid: bool) -> Result<()> {
+    d.solid.store(solid, Relaxed);
     if !on {
         if let Some(w) = app.get_webview_window("stage") {
             w.destroy()?;
@@ -181,10 +184,8 @@ pub async fn stage_set(app: AppHandle, on: bool) -> Result<()> {
         return Ok(());
     }
     if app.get_webview_window("stage").is_some() {
-        return Ok(());
+        return cover_monitor(&app);
     }
-    let o = overlay(&app)?;
-    let (p, s) = (o.outer_position()?, o.outer_size()?);
     let mut b = WebviewWindowBuilder::new(&app, "stage", WebviewUrl::App("index.html#stage".into()))
         .title("Vitrine wallpaper")
         .decorations(false)
@@ -193,19 +194,36 @@ pub async fn stage_set(app: AppHandle, on: bool) -> Result<()> {
         .shadow(false)
         .focusable(false)
         .focused(false)
-        .always_on_bottom(true)
+        .transparent(true)
         .visible(false);
     if let Some(args) = crate::debug_args() {
         let dir = app.state::<Media>().root.with_file_name("webview");
         b = b.additional_browser_args(&args).data_directory(dir);
     }
     let w = b.build()?;
-    w.set_position(p)?;
-    w.set_size(s)?;
+    cover_monitor(&app)?;
     w.show()?;
     // After show(), which resets the window's extended styles.
     os::overlay::prepare(&w);
     Ok(())
+}
+/// Lays the desktop layer over the same monitor as the launcher.
+fn cover_monitor(app: &AppHandle) -> Result<()> {
+    let (o, Some(w)) = (overlay(app)?, app.get_webview_window("stage")) else { return Ok(()) };
+    let (p, s) = (o.outer_position()?, o.outer_size()?);
+    if w.outer_position()? != p {
+        w.set_position(p)?;
+    }
+    if w.outer_size()? != s {
+        w.set_size(s)?;
+    }
+    Ok(())
+}
+#[tauri::command]
+pub fn stage_regions(d: S<Desktop>, regions: Vec<Rect>) {
+    if let Ok(mut r) = d.regions.lock() {
+        *r = regions;
+    }
 }
 
 // ---------- apps ----------
@@ -313,6 +331,7 @@ pub async fn status(parts: Vec<String>) -> Result<HashMap<String, Value>> {
                 "mediaInfo" => json!(os::media::now_playing(false)),
                 "recycle" => json!(os::shell::recycle_bin()),
                 "dark" => json!(os::theme::is_dark()),
+                "pc" => json!(os::desktop::load()),
                 _ => return None,
             })
         }
@@ -429,6 +448,7 @@ pub fn overlay_options(app: AppHandle, o: S<Overlay>, hide_fullscreen: bool, isl
     o.replace_taskbar.store(replace_taskbar, Relaxed);
     let w = overlay(&app)?;
     crate::place(&w, monitor.as_deref())?;
+    cover_monitor(&app)?;
     if let Ok(h) = w.hwnd() {
         let r = os::overlay::Reserved { edge: reserve_edge, dock: reserve_px.clamp(0, 400), bar: bar_px.clamp(0, 120), replace_taskbar };
         os::overlay::reserve_edges(h, &r);

@@ -40,6 +40,12 @@ Everything is in the Appearance Studio (Alt+Shift+S), with a live preview:
 - **Colors:** the accent can follow your wallpaper by itself.
 - **Wallpaper:** your own pictures, videos or a gradient, and a second one for dark mode if you like.
 
+### Widgets on your wallpaper
+
+Add them in Settings > Widgets, or right-click the dock and choose Desktop widgets: a clock in four styles, the song that's playing with its controls, a calendar, the weather, PC stats and notes. They sit behind your windows and stay when you show the desktop, also over Wallpaper Engine. Drag one on the desktop to move it, and right-click it to change its style, size, color, font, background or language.
+
+The weather comes from [Open-Meteo](https://open-meteo.com) (CC BY 4.0). Only a widget with a city asks for it, and it sends that city's position rounded to about a kilometre. The rounded font is [Outfit](https://github.com/Outfitio/Outfit-Fonts), under the SIL Open Font License 1.1.
+
 ### Photos from your iPhone
 
 Turn on Settings > iPhone > Receive photos and allow Vitrine through the Windows firewall, which asks for an administrator once. Then scan the code with your iPhone's camera, choose photos on the page that opens, and accept them on the island. They're saved unchanged to Pictures > Vitrine, and existing files are never overwritten. The page also explains how to send from the Share button with a shortcut.
@@ -59,7 +65,7 @@ AirPods and Beats only broadcast their battery in steps of ten percent, so their
 
 ### Presentation
 
-The first start opens a short tour, and each version with something new opens What's new once. See them again in Settings > About. To add slides for a version, edit `src/features/welcome/Welcome.tsx` and raise `NEWS` in `src/core/news.ts`.
+The first start opens a short tour, and each version with something new opens What's new once. See them again in Settings > About. To add slides for a version, edit `src/features/welcome/Welcome.tsx` with their version in `since`, and raise `NEWS` in `src/core/news.ts`.
 
 ### Updates
 
@@ -107,6 +113,7 @@ node scripts/e2e.mjs src-tauri\target\debug\vitrine.exe
 node scripts/e2e-update.mjs old\vitrine.exe new\vitrine.exe   # a debug build and a newer one
 node scripts/e2e-photos.mjs src-tauri\target\debug\vitrine.exe   # sends photos through a headless Edge
 node scripts/e2e-reserve.mjs src-tauri\target\debug\vitrine.exe
+node scripts/e2e-desktop.mjs src-tauri\target\debug\vitrine.exe   # shows the desktop for a few seconds
 node scripts/e2e-fullscreen.mjs src-tauri\target\debug\vitrine.exe   # covers the screen for a few seconds
 ```
 
@@ -127,7 +134,7 @@ src/                      Interface (React, TypeScript)
     dnd.ts, spring.ts     Drag and drop, spring physics
     native.ts             The only file that calls Rust
   components/             Glass, icon tiles, controls, menus
-  features/               dock, bar, island, switcher, library, icons, studio, control, search, settings, windows
+  features/               dock, bar, island, switcher, library, icons, studio, control, search, settings, widgets, windows
   styles/                 Design tokens and one sheet per area
 src-tauri/src/            Native side (Rust)
   commands.rs             Everything the interface may ask for

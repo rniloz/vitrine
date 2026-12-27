@@ -1,4 +1,4 @@
-import { Command, Copy, Download, Info, Keyboard, PlugZap, Plus, RotateCcw, Search, SlidersHorizontal, Smartphone, Trash2, Upload, Users } from "lucide-react";
+import { Command, Copy, Download, Info, Keyboard, LayoutDashboard, PlugZap, Plus, RotateCcw, Search, SlidersHorizontal, Smartphone, Trash2, Upload, Users } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Button, Group, IconButton, Row, Segmented, Select, TextField, Toggle } from "@/components/controls";
 import { attempt } from "@/core/actions";
@@ -9,10 +9,11 @@ import { applyBoot, flushAll, switchProfile, update, useConfig, useSection } fro
 import { checkForUpdates } from "@/core/updates";
 import { PhoneImage, phoneLine, Ring } from "@/components/Phone";
 import { ReceivePhotos } from "./ReceivePhotos";
+import { WidgetsPage } from "./WidgetsPage";
 import { comboFrom, comboLabel, comboProblem } from "./shortcuts";
 
 const PAGES = [
-  { id: "general", name: "General", icon: SlidersHorizontal }, { id: "shortcuts", name: "Shortcuts", icon: Keyboard }, { id: "search", name: "Search", icon: Search }, { id: "commands", name: "Commands", icon: Command },
+  { id: "general", name: "General", icon: SlidersHorizontal }, { id: "widgets", name: "Widgets", icon: LayoutDashboard }, { id: "shortcuts", name: "Shortcuts", icon: Keyboard }, { id: "search", name: "Search", icon: Search }, { id: "commands", name: "Commands", icon: Command },
   { id: "profiles", name: "Profiles", icon: Users }, { id: "phone", name: "iPhone", icon: Smartphone }, { id: "system", name: "System", icon: PlugZap }, { id: "about", name: "About", icon: Info },
 ] as const;
 
@@ -219,7 +220,7 @@ function About() {
     </>
   );
 }
-const VIEW = { general: General, shortcuts: Shortcuts, search: SearchPage, commands: Commands, profiles: Profiles, phone: PhonePage, system: System, about: About };
+const VIEW = { general: General, widgets: WidgetsPage, shortcuts: Shortcuts, search: SearchPage, commands: Commands, profiles: Profiles, phone: PhonePage, system: System, about: About };
 export default function Settings({ p }: { win: string; p: Record<string, string> }) {
   const [page, setPage] = useState<keyof typeof VIEW>((p.page as keyof typeof VIEW) ?? "general");
   useEffect(() => { if (p.page && p.page in VIEW) setPage(p.page as keyof typeof VIEW); }, [p]);

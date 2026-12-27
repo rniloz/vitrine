@@ -7,6 +7,7 @@ import { isVideo } from "@/core/daynight";
 import { fileUrl, native } from "@/core/native";
 import { toast, useRt } from "@/core/runtime";
 import { editDraft, update } from "@/core/store";
+import { openWindow } from "@/core/wm";
 import { importImage, pickImage } from "../icons/IconEditor";
 
 export function WallpaperPage({ w }: { w: WallpaperConfig }) {
@@ -59,6 +60,7 @@ export function WallpaperPage({ w }: { w: WallpaperConfig }) {
           <Segmented label="Wallpaper place" value={w.target} options={[{ id: "windows", name: "Windows wallpaper" }, { id: "live", name: "Live layer" }]} onChange={(target) => w.source === "video" && target === "windows" ? toast("Windows can't use a video as its wallpaper, so videos need the live layer.") : set({ target, ...(target === "windows" && w.night && isVideo(w.night) ? { night: null } : {}) })} />
         </Row>
       </Group>}
+      <Group title="On top"><Row label="Widgets" hint="A clock, music, weather and more on your wallpaper"><Button onClick={() => openWindow("settings", { props: { page: "widgets" } })}>Edit widgets</Button></Row></Group>
       <Group title="Original"><Row label="Bring back the wallpaper you had before"><Button onClick={() => void native.restoreWallpaper().then(async () => {
         useRt.setState({ systemWallpaper: await native.systemWallpaper() });
         set({ source: "system" });

@@ -23,6 +23,7 @@ import { applyBoot, flushAll, update, useConfig, useSection } from "./core/store
 import { setLive, setPainter, startCompositor, wake } from "./core/surfaces";
 import { activeTheme, themeVars } from "./core/theme";
 import { maybePresent } from "./core/news";
+import { editWidget } from "./core/widgets";
 import { startUpdateChecks } from "./core/updates";
 import { useBackdropImage } from "./core/useBackdrop";
 import { startVideoGlass } from "./core/videoGlass";
@@ -76,6 +77,8 @@ function useLauncher() {
     })();
     sub<string>("hotkey", hotkey);
     sub("metrics", () => void refreshMetrics());
+    sub<{ id: string; x: number; y: number }>("widget-move", ({ id, x, y }) => editWidget(id, { x, y }));
+    sub<string>("widget-edit", (widget) => { useRt.setState({ widget }); openWindow("settings", { props: { page: "widgets" } }); });
     sub<boolean>("pointer-inside", (inside) => {
       document.documentElement.toggleAttribute("data-outside", !inside);
       if (!inside) window.dispatchEvent(new Event("vitrine:pointer-out"));
@@ -206,8 +209,9 @@ function Effects() {
     };
   }, [live, video, sceneKey]);
 
-  const stage = booted && wall.source !== "system" && wall.target === "live" && (wall.source === "gradient" || !!wall.asset);
-  useEffect(() => { if (booted) native.stage(stage).catch((e) => toast(errorText(e), "error")); }, [stage, booted, general.monitor]);
+  const solid = booted && wall.source !== "system" && wall.target === "live" && (wall.source === "gradient" || !!wall.asset);
+  const stage = useConfig((s) => s.config.widgets.on && !!s.config.widgets.list.length) || solid;
+  useEffect(() => { if (booted) native.stage(stage, solid).catch((e) => toast(errorText(e), "error")); }, [stage, solid, booted, general.monitor]);
   // Hiding the dock with its shortcut gives the Windows taskbar back.
   const dockHidden = useRt((s) => s.dockHidden);
   const replaceTaskbar = general.replaceTaskbar && !dockHidden;

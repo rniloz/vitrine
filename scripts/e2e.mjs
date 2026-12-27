@@ -57,7 +57,7 @@ const saved = async (s) => (await inv("boot")).sections[s];
 const btn = (t, tag) => c.text(t, tag);
 const dockIds = () => c.js(`[...document.querySelectorAll('.dock__item[data-kind="app"]')].map((b) => b.getAttribute("aria-label"))`);
 const right = (p) => c.mouse("mouseMoved", p.x, p.y).then(() => c.mouse("mousePressed", p.x, p.y, { button: "right" })).then(() => c.mouse("mouseReleased", p.x, p.y, { button: "right" })).then(() => sleep(180));
-const menu = (label) => c.click(btn(label, "[role=menuitem]"));
+const menu = async (label) => { await until(() => c.js(`!!${btn(label, "[role=menuitem]")}`), `menu item ${label}`); await sleep(60); await c.click(btn(label, "[role=menuitem]")); };
 const tile = (name) => `([...document.querySelectorAll(".tile")].find((t) => t.textContent.trim() === ${JSON.stringify(name)}))`;
 const dockItem = (name) => `.dock__item[aria-label=${JSON.stringify(name)}]`;
 /** Second app in the dock: the first is the one the tests keep using. */
@@ -100,7 +100,7 @@ try {
       if (shots) await c.shot(join(shots, `news-${i + 1}.png`));
       await c.click(".show__next");
     }
-    same(seen, ["What’s new.", "Photos.", "Day and night.", "Scroll."], "slides");
+    same(seen, ["Widgets.", "Clock.", "Music."], "slides");
     await until(() => c.js(`!document.querySelector(".show")`), "closed");
     await c.click(btn("Tour")); await until(() => c.js(`document.querySelector(".show h2")?.textContent === "This is Vitrine."`), "tour");
     if (shots) for (let i = 0; i < 7; i++) { await sleep(900); await c.shot(join(shots, `intro-${i + 1}.png`)); if (i < 6) await c.click(".show__next"); }
@@ -403,6 +403,30 @@ try {
     s.close(); await inv("config_save", { profile, section: "wallpaper", value: { source: "system" } }); await inv("config_save", { profile, section: "appearance", value: look });
     await c.js(`location.reload()`); await sleep(900); await until(() => c.js(`document.querySelectorAll(".dock__item").length > 3`), "reload", 15000);
     await openStudio("Wallpaper");
+  });
+
+  await test("puts widgets on the wallpaper", async () => {
+    await closeWin(".studio"); await inv("plugin:event|emit", { event: "hotkey", payload: "settings" }); await until(() => c.js(`!!document.querySelector(".settings")`), "settings"); await c.click(btn("Widgets")); await sleep(300);
+    const kinds = ["Clock", "Music", "Calendar", "Weather", "PC stats", "Note"];
+    for (const k of kinds) { await c.click(`([...document.querySelectorAll(".kinds button")].find((b) => b.textContent === "${k}"))`); await sleep(120); }
+    await until(async () => (await saved("widgets"))?.list.length === 6, "six widgets"); if (shots) await c.shot(join(shots, "widgets-settings.png"));
+    let s; await until(async () => { s = await connect(PORT, (u) => u.includes("#stage"), 2); return true; }, "desktop layer", 8000);
+    await until(() => s.js(`document.querySelectorAll(".wgat").length === 6`), "all of them on the desktop"); await sleep(2600);
+    ok(await s.js(`[...document.querySelectorAll(".wgat")].every((e) => { const r = e.getBoundingClientRect(); return r.width > 40 && r.x >= -1 && r.y >= -1 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1; })`), "inside the screen");
+    ok(await s.js(`document.fonts.check("16px 'Outfit Variable'") && getComputedStyle(document.body).backgroundColor === "rgba(0, 0, 0, 0)"`), "font loaded, background clear");
+    ok(await s.js(`document.querySelector("[data-kind=pc] .wg__gauge:nth-child(2) b").textContent !== "0%"`), "memory is read");
+    if (shots) { await s.js(`document.body.style.background = "linear-gradient(120deg,#101018,#5b2030 60%,#1d2a3a)"`); await sleep(200); await s.shot(join(shots, "widgets.png")); await s.js(`document.body.style.background = ""`); }
+    const box = () => s.js(`(() => { const r = document.querySelector("[data-kind=note]").getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`);
+    const a = await box(); await s.drag(a, { x: a.x - 300, y: a.y + 260 }, 12); const b = await box();
+    ok(Math.abs(b.x - a.x + 300) < 3 && Math.abs(b.y - a.y - 260) < 3, `dragged from ${a.x},${a.y} to ${b.x},${b.y}`);
+    const spot = await until(async () => { const n = (await saved("widgets")).list.find((w) => w.kind === "note"); return n.x !== 0.5 && n; }, "new place saved"); await sleep(500);
+    const d = await box(); ok(Math.abs(d.x - b.x) < 2 && spot.y > 0.3, "stays where it was dropped");
+    const m = (type) => s.mouse(type, d.x, d.y, { button: "right" }); await m("mousePressed"); await m("mouseReleased");
+    await until(() => c.js(`document.querySelector(".settings textarea")?.value === "Write something here"`), "right-click opens its settings");
+    await c.click('[aria-label="Delete widget"]'); await until(() => s.js(`!document.querySelector("[data-kind=note]")`), "deleted");
+    await c.click('[role=switch][aria-label="Show widgets"]'); s.close();
+    await until(async () => !(await fetch(`http://127.0.0.1:${PORT}/json`).then((r) => r.json())).some((p) => p.url.includes("#stage")), "layer closed", 6000);
+    await closeWin(".settings"); await openStudio("Wallpaper");
   });
 
   console.log("Windows");
