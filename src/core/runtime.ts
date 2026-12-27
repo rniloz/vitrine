@@ -34,7 +34,7 @@ interface RtState {
   ownFront: boolean;
   menu: { x: number; y: number; items: MenuItem[]; title?: string } | null;
   /** Window picker of an app, next to the dock icon it belongs to. */
-  picker: { id: string; x: number; y: number; hover?: boolean } | null;
+  picker: { id: string; x: number; y: number; hover?: boolean; /** Window chosen by scrolling. */ sel?: number } | null;
   /** Anchor of the open calendar. */
   calendar: { x: number; y: number } | null;
   /** Opened from the menu bar, so it belongs at the top. */

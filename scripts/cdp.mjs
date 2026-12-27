@@ -16,7 +16,13 @@ export async function skipShow(c) {
   }
   throw new Error("The presentation never opened");
 }
-export async function connect(port = 9333, match = (u) => !u.includes("#stage"), tries = 60) {
+/** A copy that is just closing still answers, so a lost connection is tried again. */
+export async function connect(port, match, tries) {
+  for (let i = 0; ; i++) {
+    try { return await attach(port, match, tries); } catch (e) { if (i > 4 || !/closed/.test(e.message)) throw e; await sleep(400); }
+  }
+}
+async function attach(port = 9333, match = (u) => !u.includes("#stage"), tries = 60) {
   let page;
   for (let i = 0; i < tries && !page; i++) {
     page = await fetch(`http://127.0.0.1:${port}/json`).then((r) => r.json()).then((l) => l.find((p) => p.type === "page" && match(p.url))).catch(() => null);
@@ -24,7 +30,7 @@ export async function connect(port = 9333, match = (u) => !u.includes("#stage"),
   }
   if (!page) throw new Error("No debuggable Vitrine window found");
   const ws = new WebSocket(page.webSocketDebuggerUrl);
-  await new Promise((ok, no) => { ws.onopen = ok; ws.onerror = no; });
+  await new Promise((ok, no) => { ws.onopen = ok; ws.onerror = () => no(new Error("The connection closed")); });
   let id = 0;
   const wait = new Map(), errors = [], hooks = new Map();
   ws.onmessage = (m) => {
@@ -35,7 +41,8 @@ export async function connect(port = 9333, match = (u) => !u.includes("#stage"),
     else if (d.method === "Runtime.consoleAPICalled" && d.params.type === "error") errors.push(d.params.args.map((a) => a.value ?? a.description).join(" "));
     else if (d.method === "Log.entryAdded" && d.params.entry.level === "error") errors.push(`${d.params.entry.text} ${d.params.entry.url ?? ""}`);
   };
-  const send = (method, params = {}) => new Promise((ok, no) => { const n = ++id; wait.set(n, { ok, no }); ws.send(JSON.stringify({ id: n, method, params })); });
+  ws.onclose = () => { wait.forEach((w) => w.no(new Error("The connection closed"))); wait.clear(); };
+  const send = (method, params = {}) => new Promise((ok, no) => { if (ws.readyState !== 1) return no(new Error("The connection closed")); const n = ++id; wait.set(n, { ok, no }); ws.send(JSON.stringify({ id: n, method, params })); });
   await send("Runtime.enable");
   await send("Log.enable");
   const js = async (expr) => {

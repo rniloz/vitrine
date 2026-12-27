@@ -2,10 +2,9 @@ import { AppWindow, ArrowRightLeft, Blend, GalleryThumbnails, Image as ImageIcon
 import { useEffect, useState } from "react";
 import { useArtwork } from "@/components/AppIcon";
 import { Button, Toggle } from "@/components/controls";
-import { attempt } from "@/core/actions";
-import { native } from "@/core/native";
 import { toast, useRt } from "@/core/runtime";
 import { beginDraft, commitDraft, defaultDraft, discardDraft, draftDirty, editDraft, revertDraft, update, useConfig } from "@/core/store";
+import { bakeWallpaper, rememberWallpaper, wallpaperFor } from "@/core/daynight";
 import { activeTheme } from "@/core/theme";
 import { closeWindow } from "@/core/wm";
 import { StyleEditor } from "../icons/StyleEditor";
@@ -26,11 +25,10 @@ async function apply() {
   const w = draft.wallpaper;
   const changed = JSON.stringify(w) !== JSON.stringify(config.wallpaper);
   if (changed && w.target === "windows" && (w.source === "gradient" || (w.source === "image" && w.asset))) {
-    const m = useRt.getState().metrics;
-    const ok = await native.applyWallpaper({ asset: w.source === "image" ? w.asset : null, colors: w.source === "gradient" ? [w.from, w.to] : null, angle: w.angle, width: m?.width ?? 1920, height: m?.height ?? 1080, x: w.x, y: w.y, zoom: w.zoom, brightness: w.brightness, saturation: w.saturation, blur: w.blur }).then(() => true).catch((e) => { toast(String(e), "error"); return false; });
+    const night = activeTheme(draft.appearance, useRt.getState().systemDark).mode === "dark";
+    const ok = await bakeWallpaper(wallpaperFor(w, night)).then(() => true).catch((e) => { toast(String(e), "error"); return false; });
     if (!ok) return;
-    const now = await attempt(native.systemWallpaper());
-    if (now) useRt.setState({ systemWallpaper: now });
+    rememberWallpaper(w, night);
   }
   commitDraft();
   revertDraft();

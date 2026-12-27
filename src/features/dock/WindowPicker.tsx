@@ -15,10 +15,12 @@ import { stepAside, workArea } from "@/core/wm";
 const close = () => useRt.setState({ picker: null });
 const refresh = () => native.windows().then((running) => useRt.setState({ running })).catch(() => {});
 
-function Card({ w }: { w: RunningWindow }) {
+function Card({ w, chosen }: { w: RunningWindow; chosen: boolean }) {
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (chosen) box.current?.scrollIntoView({ block: "nearest" }); }, [chosen]);
   const src = usePreview(w.hwnd, w.minimized);
   return (
-    <div className="pick">
+    <div ref={box} className="pick" data-sel={chosen || undefined}>
       <button type="button" className="pick__open" title={w.title} aria-label={`${w.title}${w.minimized ? ", minimized" : ""}`} onClick={() => { close(); stepAside(); void attempt(native.windowAction(w.hwnd, "focus")); }}>
         <span className="pick__view">{src ? <img src={src} alt="" /> : <><AppWindow size={30} strokeWidth={1.4} />{w.minimized && <small>Minimized</small>}</>}</span>
         <span className="pick__title">{w.title}</span>
@@ -27,7 +29,7 @@ function Card({ w }: { w: RunningWindow }) {
     </div>
   );
 }
-function Panel({ app, x, y, hover }: { app: App; x: number; y: number; hover: boolean }) {
+function Panel({ app, x, y, hover, sel }: { app: App; x: number; y: number; hover: boolean; sel?: number }) {
   const d = useSection("dock");
   const running = useRt((s) => s.running);
   const ref = useRef<HTMLDivElement>(null);
@@ -75,7 +77,7 @@ function Panel({ app, x, y, hover }: { app: App; x: number; y: number; hover: bo
       {hover && <span className="pickwrap__bridge" data-hit />}
       <Glass innerRef={ref} hit solid="pop" radius={22} className="picks" role="dialog" aria-label={`Windows of ${app.name}`} onKeyDown={key}>
         <header><b>{app.name}</b><button type="button" onClick={() => { close(); void launch(app); }}><Plus size={14} />New window</button></header>
-        <div className="picks__grid" style={{ gridTemplateColumns: `repeat(${cols}, 224px)`, maxHeight: a.h * 0.7 }}>{wins.map((w) => <Card key={w.hwnd} w={w} />)}</div>
+        <div className="picks__grid" style={{ gridTemplateColumns: `repeat(${cols}, 224px)`, maxHeight: a.h * 0.7 }}>{wins.map((w) => <Card key={w.hwnd} w={w} chosen={w.hwnd === sel} />)}</div>
       </Glass>
     </motion.div>
   );
@@ -83,5 +85,5 @@ function Panel({ app, x, y, hover }: { app: App; x: number; y: number; hover: bo
 export function WindowPicker() {
   const p = useRt((s) => s.picker);
   const app = useRt((s) => (s.picker ? s.byId.get(s.picker.id) : undefined));
-  return <AnimatePresence>{p && app && <Panel key={p.id} app={app} x={p.x} y={p.y} hover={!!p.hover} />}</AnimatePresence>;
+  return <AnimatePresence>{p && app && <Panel key={p.id} app={app} x={p.x} y={p.y} hover={!!p.hover} sel={p.sel} />}</AnimatePresence>;
 }

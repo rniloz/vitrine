@@ -51,3 +51,11 @@
 .show__tray { position: absolute; bottom: 8px; width: 210px; height: 24px; border-radius: 10px; background: rgb(255 255 255 / 0.28); }
 .show__phone { filter: drop-shadow(0 26px 40px rgb(0 0 0 / 0.55)); }
 @media (max-height: 820px) { .show__page { padding-top: 7vh; } .show__demo { min-height: 250px; } .show footer { padding-bottom: 4vh; } }
+.hills { position: relative; display: block; overflow: hidden; background: linear-gradient(#8ec5ff, #ffd9b0 72%); } .hills i { position: absolute; border-radius: 50%; }
+.hills i:nth-child(1) { width: 18%; aspect-ratio: 1; left: 64%; top: 18%; background: #fff3c4; } .hills i:nth-child(2) { width: 120%; height: 90%; left: -45%; top: 62%; background: #6fa287; } .hills i:nth-child(3) { width: 120%; height: 90%; left: 30%; top: 70%; background: #3f7a66; }
+.hills[data-night] { background: linear-gradient(#0b1030, #3a2f66 78%); } .hills[data-night] i:nth-child(1) { background: #e8ecff; } .hills[data-night] i:nth-child(2) { background: #1c2747; } .hills[data-night] i:nth-child(3) { background: #111a33; }
+.show__sky { position: relative; width: 520px; height: 300px; border-radius: 26px; overflow: hidden; box-shadow: 0 24px 60px rgb(0 0 0 / 0.4); } .show__sky .hills { position: absolute; inset: 0; }
+.show__mode { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 18px; border-radius: 19px; font-weight: 600; background: rgb(0 0 0 / 0.6); }
+.show__scroll { display: grid; justify-items: center; gap: 26px; } .show__scroll > div:first-child { display: flex; gap: 16px; }
+.show__scroll > div:first-child > span { display: block; width: 200px; height: 126px; border-radius: 14px; overflow: hidden; } .show__scroll > div:first-child > span[data-on] { box-shadow: 0 0 0 3px #fff; } .show__scroll .hills { width: 100%; height: 100%; }
+.show__side { height: 42px; padding: 0 20px; border-radius: 21px; font-weight: 600; background: rgb(255 255 255 / 0.14); } .show__side:hover { background: rgb(255 255 255 / 0.24); }

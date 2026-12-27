@@ -208,6 +208,8 @@ export type LibraryConfig = Infer<typeof library>;
 const wallpaper = obj({
   source: oneOf("system", ["system", "image", "video", "gradient"]),
   asset: opt(str("", 80)),
+  /** Shown instead of `asset` while the theme is dark. */
+  night: opt(str("", 80)),
   from: color("#f6c9a8"),
   to: color("#54407a"),
   angle: num(160, 0, 360),

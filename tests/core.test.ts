@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { mergeApps, moveBefore, sortApps, windowsOf } from "@/core/apps";
+import { mergeApps, moveBefore, sortApps, stepWindow, windowsOf } from "@/core/apps";
+import { needsSwitch, wallpaperFor } from "@/core/daynight";
 import { accentFrom, contrast, hexToRgb, hsvToRgb, onColor, parseColor, rgbToHex, rgbToHsv } from "@/core/color";
 import { coverRect } from "@/core/backdrop";
 import { defaultsOf, iconStyle, parseConfig, SECTION_IDS, THEMES } from "@/core/config";
@@ -22,6 +23,39 @@ const entry = (o: Partial<AppEntry>): AppEntry => ({ id: "app:x", name: "X", kin
 const app = (o: Partial<App>): App => ({ ...entry(o), originalName: o.name ?? "X", realPath: o.path ?? null, ...o });
 const win = (o: Partial<RunningWindow>): RunningWindow => ({ hwnd: 1, title: "t", exe: "", aumid: null, minimized: false, foreground: false, ...o });
 
+describe("dock scrolling", () => {
+  it("steps through the windows from the one in front and wraps around", () => {
+    const l = [win({ hwnd: 30 }), win({ hwnd: 10 }), win({ hwnd: 20, foreground: true })];
+    expect(stepWindow(l, undefined, 1)?.hwnd).toBe(30);
+    expect(stepWindow(l, undefined, -1)?.hwnd).toBe(10);
+    expect(stepWindow(l, 30, 1)?.hwnd).toBe(10);
+    expect(stepWindow(l.map((w) => ({ ...w, foreground: false })), undefined, 1)?.hwnd).toBe(10);
+    expect(stepWindow([], undefined, 1)).toBeUndefined();
+  });
+});
+describe("day and night wallpaper", () => {
+  const w = { ...defaultsOf("wallpaper"), source: "image" as const, asset: "day.jpg", night: "night.jpg" };
+  it("shows the second one only while dark", () => {
+    expect(wallpaperFor(w, false).asset).toBe("day.jpg");
+    expect(wallpaperFor(w, true).asset).toBe("night.jpg");
+    expect(wallpaperFor({ ...w, night: null }, true).asset).toBe("day.jpg");
+    expect(wallpaperFor({ ...w, source: "system" }, true).asset).toBe("day.jpg");
+  });
+  it("plays a video only on the live layer", () => {
+    const v = { ...w, night: "night.mp4" };
+    expect(wallpaperFor(v, true)).toBe(v);
+    expect(wallpaperFor({ ...v, target: "live" }, true)).toMatchObject({ source: "video", asset: "night.mp4" });
+  });
+  it("changes the Windows wallpaper on a switch, never behind the user's back", () => {
+    const now = { w: JSON.stringify(w), dark: false };
+    expect(needsSwitch(w, true, true, now)).toBe(true);
+    expect(needsSwitch(w, true, false, now)).toBe(true); // switched while Vitrine was closed
+    expect(needsSwitch(w, false, true, now)).toBe(false);
+    expect(needsSwitch(w, true, false, null)).toBe(false); // not applied by Vitrine
+    expect(needsSwitch({ ...w, night: null }, true, true, now)).toBe(false);
+    expect(needsSwitch({ ...w, target: "live" }, true, true, now)).toBe(false);
+  });
+});
 describe("configuration", () => {
   it("fills every section with defaults and is stable when re-parsed", () => {
     const c = parseConfig({});
@@ -205,7 +239,8 @@ describe("presentation", () => {
     expect(whatToShow(null, true)).toBe("intro");
     expect(whatToShow(null, false)).toBe("news");
     expect(whatToShow("1.9.0", false)).toBe("news");
-    expect(whatToShow("2.0.0", false)).toBeNull();
+    expect(whatToShow("2.1.0", false)).toBeNull();
+    expect(whatToShow("2.0.0", false)).toBe("news");
     expect(whatToShow("9.0.0", false)).toBeNull();
   });
 });

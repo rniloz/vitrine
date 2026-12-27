@@ -1,5 +1,5 @@
 import { MotionConfig } from "motion/react";
-import { useEffect } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { useAssetPath, useTheme } from "./components/Glass";
 import { ContextMenu, DragLayer, Toasts } from "./components/Layers";
 import { UpdateCard } from "./components/UpdateCard";
@@ -15,12 +15,13 @@ import { Switcher } from "./features/switcher/Switcher";
 import { Windows } from "./features/windows/Windows";
 import { importApps, refreshImported, scanApps } from "./core/apps";
 import { measureTones, sceneOf } from "./core/backdrop";
+import { applyDayNight, wallpaperFor } from "./core/daynight";
 import { FONT_STACKS } from "./core/config";
 import { errorText, native, on } from "./core/native";
 import { closeMenu, toast, useRt } from "./core/runtime";
 import { applyBoot, flushAll, update, useConfig, useSection } from "./core/store";
 import { setLive, setPainter, startCompositor, wake } from "./core/surfaces";
-import { themeVars } from "./core/theme";
+import { activeTheme, themeVars } from "./core/theme";
 import { maybePresent } from "./core/news";
 import { startUpdateChecks } from "./core/updates";
 import { useBackdropImage } from "./core/useBackdrop";
@@ -135,10 +136,20 @@ function Effects() {
   const theme = useTheme();
   const a = useSection("appearance"), dock = useSection("dock");
   // The desktop itself only changes on Apply, never while previewing.
-  const wall = useConfig((s) => s.config.wallpaper), general = useConfig((s) => s.config.general), shortcuts = useConfig((s) => s.config.shortcuts), saved = useConfig((s) => s.config.dock);
+  const chosen = useConfig((s) => s.config.wallpaper), systemDark = useRt((s) => s.systemDark);
+  const night = useConfig((s) => activeTheme(s.config.appearance, systemDark).mode === "dark");
+  const wall = useMemo(() => wallpaperFor(chosen, night), [chosen, night]);
+  const general = useConfig((s) => s.config.general), shortcuts = useConfig((s) => s.config.shortcuts), saved = useConfig((s) => s.config.dock);
   const islandFullscreen = useConfig((s) => s.config.island.on && s.config.island.fullscreen);
   const { systemWallpaper, animations, metrics } = useRt();
   const booted = useConfig((s) => s.profile > 0);
+  const wasNight = useRef<boolean | null>(null);
+  useEffect(() => {
+    if (!booted) return;
+    const before = wasNight.current;
+    wasNight.current = night;
+    void applyDayNight(chosen, night, before !== null && before !== night);
+  }, [booted, chosen, night]);
   const bar = useSection("bar"), savedBar = useConfig((s) => s.config.bar);
   useEffect(() => { relayout(); wake(900); }, [bar]);
   const barPx = savedBar.on && savedBar.reserve ? Math.round((savedBar.height + (savedBar.look === "floating" ? 6 : 0)) * (metrics?.scale ?? 1)) : 0;

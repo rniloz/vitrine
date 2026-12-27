@@ -141,3 +141,5 @@
 .update > div:not(.glass__body, .glass__edge) { flex: 1; } .update b { font-size: var(--t-lg); } .update p { margin: 3px 0 12px; color: var(--text-2); } .update__buttons { display: flex; gap: 6px; flex-wrap: wrap; }
 .update__bar { height: 6px; margin: 4px 0 6px; border-radius: 3px; overflow: hidden; background: color-mix(in srgb, currentColor 18%, transparent); } .update__bar i { display: block; height: 100%; border-radius: 3px; background: var(--accent); transition: width .2s; }
 .update__icon { display: grid; place-items: center; width: 40px; height: 40px; flex: none; border-radius: 12px; background: var(--accent); color: var(--on-accent); }
+.pick[data-sel] .pick__open { background: var(--fill-2); box-shadow: 0 0 0 2px var(--accent); }
+.stage__layer { position: fixed; inset: 0; }

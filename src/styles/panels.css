@@ -98,3 +98,11 @@
 .sw__view { position: relative; display: grid; place-items: center; height: calc(136px * var(--k)); border-radius: 11px; overflow: hidden; background: var(--fill-1); } .sw__view img { width: 100%; height: calc(136px * var(--k)); object-fit: contain; } .sw__badge { position: absolute; left: 6px; bottom: 6px; }
 .sw--icons .sw__item { justify-items: center; align-content: center; padding: 14px 6px 11px; } .sw__name { max-width: 100%; font-size: var(--t-sm); font-weight: 550; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sw--list { gap: 3px; padding: 10px; } .sw--list .sw__item { display: flex; align-items: center; gap: 13px; padding: 8px 13px; border-radius: 14px; } .sw__text { flex: 1; min-width: 0; } .sw__text b, .sw__text small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.isl__offer { display: flex; flex-direction: column; justify-content: center; gap: 12px; padding: 0 18px; }
+.isl__offerhead { display: flex; align-items: center; gap: 12px; } .isl__offerhead > div { flex: 1; min-width: 0; } .isl__offerhead b, .isl__offerhead small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.isl__photo { display: grid; place-items: center; flex: none; width: 48px; height: 48px; border-radius: 12px; overflow: hidden; background: color-mix(in srgb, var(--isl) 16%, transparent); } .isl__photo img, .isl__photo .hills { width: 100%; height: 100%; object-fit: cover; }
+.isl__photo--done { background: #30d158; color: #06270f; }
+.isl__sent { height: 6px; border-radius: 3px; overflow: hidden; background: color-mix(in srgb, var(--isl) 24%, transparent); } .isl__sent i { display: block; height: 100%; border-radius: 3px; background: #0a84ff; transform-origin: 0 50%; transition: transform 0.15s linear; }
+.isl__choices { display: flex; gap: 8px; } .isl__choices .isl__chip { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.isl__chip--yes { background: #0a6fe0; color: #fff; } .isl__chip--yes:hover { background: #0a84ff; } .isl__chip:disabled { opacity: 0.55; }
+.islwrap--accent .isl__sent i { background: var(--isl); } .islwrap--accent .isl__chip--yes { background: var(--isl); color: var(--accent); }

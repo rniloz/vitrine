@@ -19,6 +19,9 @@ export interface Brightness { level: number; method: string }
 export interface Wifi { on: boolean; ssid: string | null; signal: number | null; note: string | null }
 export interface Bluetooth { on: boolean; devices: string[] }
 export interface Phone { name: string; model: string | null; battery: number | null }
+export interface PhotoOffer { id: string; from: string; count: number; name: string | null; total: number; got: number; ready: boolean; thumb: string | null }
+export interface PhotoState { on: boolean; listening: boolean; allowed: boolean; url: string | null; qr: string | null; qrSize: number; folder: string; error: string | null }
+export interface SavedPhotos { folder: string; files: string[] }
 export interface DeviceBattery { name: string; battery: number }
 /** An app that is using the microphone. */
 export interface Call { name: string; file: string; path: string | null; since: number; muted: boolean }
@@ -73,6 +76,13 @@ export const native = {
   setRadio: (kind: "wifi" | "bluetooth", on: boolean) => invoke<void>("radio_set", { kind, on }),
   media: (action: "toggle" | "next" | "prev") => invoke<void>("media_control", { action }),
   setWindowsDark: (dark: boolean) => invoke<void>("windows_dark_set", { dark }),
+  photos: () => invoke<PhotoState>("photos_state"),
+  photosSet: (on: boolean) => invoke<PhotoState>("photos_set", { on }),
+  photosAllow: () => invoke<PhotoState>("photos_allow"),
+  photosRenew: () => invoke<PhotoState>("photos_renew"),
+  photoOffers: () => invoke<PhotoOffer[]>("photos_list"),
+  photoAnswer: (id: string, accept: boolean) => invoke<SavedPhotos | null>("photos_answer", { id, accept }),
+  copyFiles: (paths: string[]) => invoke<void>("files_copy", { paths }),
   peekTaskbar: (seconds: number) => invoke<void>("taskbar_peek", { seconds }),
   metrics: () => invoke<Metrics>("metrics"),
   regions: (regions: Rect[], captureAll: boolean) => invoke<void>("overlay_regions", { regions, captureAll }),

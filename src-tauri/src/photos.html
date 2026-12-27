@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Vitrine">
+<meta name="color-scheme" content="light dark">
+<title>Vitrine</title>
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<style>
+:root { --bg: #f3f1f7; --card: #fff; --text: #17141f; --soft: #625c70; --line: #e2dee9; --accent: #5b4b8a; --on: #fff; --good: #17803d; --bad: #b3261e; }
+@media (prefers-color-scheme: dark) { :root { --bg: #100e16; --card: #1d1a26; --text: #f4f1fa; --soft: #aaa3b8; --line: #322d3e; --accent: #b8a4f0; --on: #17121f; --good: #6fd08c; --bad: #ff9a92; } }
+* { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
+body { min-height: 100dvh; display: flex; flex-direction: column; gap: 22px; max-width: 520px; margin: 0 auto; padding: calc(env(safe-area-inset-top) + 34px) 22px calc(env(safe-area-inset-bottom) + 28px); background: var(--bg); color: var(--text); font: 17px/1.45 -apple-system, system-ui, sans-serif; }
+h1 { font-size: 34px; line-height: 1.1; letter-spacing: -0.02em; }
+p { color: var(--soft); }
+main { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 18px; }
+.pick, button { display: block; width: 100%; padding: 17px; border: 0; border-radius: 16px; font-family: inherit; font-size: 18px; font-weight: 600; line-height: 1.2; text-align: center; color: var(--on); background: var(--accent); }
+.pick:active, button:active { opacity: 0.8; }
+.pick:focus-within { outline: 3px solid var(--text); outline-offset: 3px; }
+input[type=file] { position: absolute; width: 1px; height: 1px; opacity: 0; }
+#card { padding: 18px; border-radius: 20px; background: var(--card); }
+#thumbs { display: flex; gap: 8px; margin-bottom: 14px; overflow: hidden; }
+#thumbs img { width: 64px; height: 64px; object-fit: cover; border-radius: 12px; }
+#title { font-weight: 600; color: var(--text); }
+#card[data-state=accepted] #title { color: var(--good); }
+#card[data-state=failed] #title, #card[data-state=declined] #title { color: var(--bad); }
+progress { display: block; width: 100%; height: 8px; margin-top: 14px; appearance: none; border: 0; border-radius: 4px; overflow: hidden; background: var(--line); accent-color: var(--accent); }
+progress::-webkit-progress-bar { background: var(--line); }
+progress::-webkit-progress-value { background: var(--accent); }
+details { border-top: 1px solid var(--line); padding-top: 16px; }
+summary { font-weight: 600; }
+ol { padding-left: 22px; margin: 12px 0; color: var(--soft); }
+li { margin-bottom: 8px; }
+b { color: var(--text); font-weight: 600; }
+#address { width: 100%; padding: 12px; border: 1px solid var(--line); border-radius: 12px; font: 14px ui-monospace, monospace; color: var(--text); background: var(--card); }
+#copy { margin-top: 10px; padding: 13px; font-size: 16px; }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Send photos to your PC</h1>
+  <p id="intro">Pick photos here. Then accept them on the island at the top of your PC's screen.</p>
+  <div id="card" hidden>
+    <div id="thumbs"></div>
+    <p id="title" role="status" aria-live="polite"></p>
+    <p id="detail"></p>
+    <progress id="bar" max="1" value="0" aria-label="Sent"></progress>
+  </div>
+  <label class="pick" id="pick"><span id="pickText">Choose photos</span><input id="files" type="file" multiple accept="image/jpeg,image/png,image/gif,image/webp"></label>
+</main>
+<details>
+  <summary>Send from the Share button</summary>
+  <ol>
+    <li>Open the <b>Shortcuts</b> app and create a shortcut. Name it <b>Send to PC</b>.</li>
+    <li>In its details, turn on <b>Show in Share Sheet</b> and let it receive only <b>Images</b>.</li>
+    <li>Add <b>Repeat with Each</b> and give it the <b>Shortcut Input</b>.</li>
+    <li>Inside the repeat, add <b>Convert Image</b> with <b>Repeat Item</b>, to <b>JPEG</b>.</li>
+    <li>Still inside, add <b>Get Contents of URL</b> with the address below. Set the method to <b>POST</b>, the request body to <b>File</b>, and the file to <b>Converted Image</b>.</li>
+  </ol>
+  <input id="address" readonly aria-label="Address for the shortcut">
+  <button type="button" id="copy">Copy address</button>
+</details>
+<details>
+  <summary>Add to your Home Screen</summary>
+  <ol><li>Tap <b>Share</b> in Safari, then <b>Add to Home Screen</b>.</li></ol>
+  <p>Your iPhone must be on the same network as your PC. Photos go straight there and aren't encrypted on the way, so use this only on a network you trust.</p>
+</details>
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const base = location.pathname.replace(/[^/]*$/, "");
+const size = (b) => b < 1e6 ? Math.max(1, Math.round(b / 1e3)) + " KB" : (b / 1e6).toFixed(1) + " MB";
+const many = (n) => n === 1 ? "1 photo" : n + " photos";
+let busy = false;
+function show(state, title, detail, part) {
+  $("card").hidden = false;
+  $("card").dataset.state = state;
+  $("title").textContent = title;
+  $("detail").textContent = detail || "";
+  $("bar").hidden = part === undefined;
+  if (part !== undefined) $("bar").value = part;
+}
+function post(path, body, progress) {
+  return new Promise((ok, no) => {
+    const x = new XMLHttpRequest();
+    x.open("POST", base + path);
+    if (progress) x.upload.onprogress = (e) => progress(e.loaded);
+    x.onload = () => { let r = {}; try { r = JSON.parse(x.responseText); } catch (e) { /* not ours */ } x.status === 200 ? ok(r) : no(new Error(r.error || "Your PC didn't take it.")); };
+    x.onerror = () => no(new Error("Your PC can't be reached. Check that Vitrine is running and that both use the same network."));
+    x.send(body);
+  });
+}
+async function answer(batch, count) {
+  show("waiting", "Accept on your PC", many(count) + " sent");
+  for (let misses = 0; ; ) {
+    await new Promise((r) => setTimeout(r, 900));
+    let s;
+    try { s = (await (await fetch(base + "status?batch=" + batch)).json()).state; misses = 0; } catch (e) { if (++misses > 5) throw new Error("Your PC can't be reached anymore."); continue; }
+    if (s === "accepted") return show("accepted", "Saved on your PC", many(count) + " in Pictures, Vitrine");
+    if (s === "declined") return show("declined", "Declined on your PC", "Nothing was saved.");
+    if (s === "expired" || s === "failed") return show("failed", "Nobody answered on your PC", "Nothing was saved. You can send them again.");
+  }
+}
+async function send(files) {
+  const total = files.reduce((n, f) => n + f.size, 0);
+  document.querySelectorAll("#thumbs img").forEach((i) => URL.revokeObjectURL(i.src));
+  $("thumbs").replaceChildren(...files.slice(0, 5).map((f) => Object.assign(new Image(), { src: URL.createObjectURL(f), alt: "" })));
+  show("sending", "Sending " + many(files.length), size(total), 0);
+  const { batch } = await post("batch?count=" + files.length + "&total=" + total);
+  let done = 0, sent = 0, problem = null;
+  for (const f of files) {
+    try {
+      await post("photo?batch=" + batch + "&name=" + encodeURIComponent(f.name), f, (n) => { $("bar").value = total ? Math.min(1, (done + n) / total) : 0; });
+      sent++;
+    } catch (e) { problem = e; if (/declined|reached|no longer/.test(e.message)) break; }
+    done += f.size;
+  }
+  if (!sent) {
+    // Declining cuts the connection, which looks like a network problem from here.
+    const s = await fetch(base + "status?batch=" + batch).then((r) => r.json()).catch(() => ({}));
+    if (s.state === "declined") return show("declined", "Declined on your PC", "Nothing was saved.");
+    throw problem || new Error("Nothing was sent.");
+  }
+  await answer(batch, sent);
+}
+$("files").onchange = async (e) => {
+  const files = [...e.target.files];
+  e.target.value = "";
+  if (!files.length || busy) return;
+  if (files.length > 50) return show("failed", "That's too many", "Send up to 50 photos at a time.");
+  busy = true; $("pick").hidden = true; $("intro").hidden = true;
+  try { await send(files); } catch (x) { show("failed", "That didn't work", x.message); }
+  busy = false; $("pick").hidden = false; $("pickText").textContent = "Send more photos";
+};
+$("address").value = location.origin + base + "photo";
+$("copy").onclick = () => {
+  $("address").select();
+  $("address").setSelectionRange(0, 999);
+  $("copy").textContent = document.execCommand("copy") ? "Copied" : "Hold the address to copy it";
+};
+</script>
+</body>
+</html>
