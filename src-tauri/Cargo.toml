@@ -1,6 +1,6 @@
 [package]
 name = "vitrine"
-version = "2.0.1"
+version = "2.1.0"
 description = "Liquid Glass desktop launcher"
 edition = "2021"
 rust-version = "1.88"
@@ -26,6 +26,8 @@ zip = { version = "4.2.0", default-features = false, features = ["deflate"] }
 sha2 = "0.10.9"
 ureq = { version = "3", default-features = false, features = ["native-tls"] }
 windows-collections = "0.3"
+getrandom = "0.3"
+qrcodegen = "1.8"
 
 
 [target.'cfg(windows)'.dependencies]
@@ -36,7 +38,8 @@ windows = { version = "0.62.2", features = [
   "Win32_UI_HiDpi", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Accessibility", "Win32_Storage_EnhancedStorage", "Win32_Storage_FileSystem", "Win32_Storage_Xps", "Win32_Security",
   "Win32_Media_Audio", "Win32_Media_Audio_Endpoints", "Win32_Devices_Display", "Win32_Devices_FunctionDiscovery", "Win32_NetworkManagement_WiFi",
   "Foundation", "Foundation_Collections", "Devices_Radios", "Devices_Bluetooth", "Devices_Bluetooth_GenericAttributeProfile", "Devices_Bluetooth_Advertisement", "Devices_Enumeration", "Networking_Connectivity",
-  "Media_Control", "Storage_Streams"
+  "Media_Control", "Storage_Streams",
+  "Win32_NetworkManagement_WindowsFirewall", "Win32_System_DataExchange", "Win32_System_Memory"
 ] }
 
 [profile.release]

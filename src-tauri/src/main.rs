@@ -3,6 +3,7 @@ mod commands;
 mod db;
 mod error;
 mod media;
+mod photos;
 mod platform;
 mod profiles;
 mod updater;
@@ -58,6 +59,11 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     app.manage(db::Db::open(&dir.join("vitrine.db"))?);
     app.manage(media::Media::new(dir.join("media"))?);
     app.asset_protocol_scope().allow_directory(dir.join("media"), true)?;
+    // Tests must not touch the user's own pictures.
+    let pictures = if debug_args().is_some() { dir.join("Pictures") } else { app.path().picture_dir().unwrap_or_else(|_| dir.join("Pictures")) };
+    let photos = photos::Photos::new(app.handle().clone(), &dir.join("media"), pictures);
+    app.manage(photos.clone());
+    std::thread::spawn(move || photos.start());
     app.manage(Overlay::default());
     app.manage(platform::backdrop::Backdrop::default());
 
@@ -150,6 +156,7 @@ fn main() {
             apps_scan, apps_icons, app_import, app_launch, windows_list, window_preview, window_action, files_search, file_icon, open_target, reveal, system_action,
             history_add, history_list, history_clear, status, volume_set, mic_mute, brightness_set, radio_set, media_control, windows_dark_set,
             taskbar_peek, metrics, overlay_regions, overlay_options, overlay_focus, overlay_release_focus, overlay_ready, live_glass,
+            photos_state, photos_set, photos_allow, photos_renew, photos_list, photos_answer, files_copy,
             live_surfaces, quit, update_install, update_restart, shortcuts_apply, autostart_get, autostart_set, switcher_options, switcher_pick, switcher_test
         ])
         .build(tauri::generate_context!());

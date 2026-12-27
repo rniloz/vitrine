@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { colorOf } from "@/components/AppIcon";
 import type { IslandConfig } from "@/core/config";
-import { type Call, native, type NowPlaying, on, type Phone } from "@/core/native";
-import { useRt } from "@/core/runtime";
+import { type Call, errorText, native, type NowPlaying, on, type Phone, type PhotoOffer, type SavedPhotos } from "@/core/native";
+import { toast, useRt } from "@/core/runtime";
 
 export type Moment = { kind: "volume"; level: number; muted: boolean } | { kind: "device"; name: string; joined: boolean; battery: number | null } | { kind: "phone"; phone: Phone; joined: boolean };
 export interface Song extends NowPlaying { /** When `position` was read, for counting on in between. */ at: number }
@@ -58,6 +58,28 @@ export function useCall(active: boolean) {
     return () => clearInterval(t);
   }, [active, read]);
   return { call, refresh: read };
+}
+/** Photos a phone is sending, one group at a time, and the last ones saved. */
+export function usePhotos() {
+  const [offers, setOffers] = useState<PhotoOffer[]>([]), [saved, setSaved] = useState<SavedPhotos | null>(null), [busy, setBusy] = useState(false);
+  useEffect(() => {
+    let dead = false, stop = () => {};
+    void on<PhotoOffer[]>("photos", setOffers).then((s) => { if (dead) s(); else stop = s; });
+    native.photoOffers().then((l) => { if (!dead) setOffers(l); }).catch(() => {});
+    return () => { dead = true; stop(); };
+  }, []);
+  useEffect(() => {
+    if (!saved) return;
+    const t = setTimeout(() => setSaved(null), 12_000);
+    return () => clearTimeout(t);
+  }, [saved]);
+  const offer = offers[0] as PhotoOffer | undefined;
+  const answer = (yes: boolean) => {
+    if (!offer || busy) return;
+    setBusy(true);
+    native.photoAnswer(offer.id, yes).then((s) => setSaved(s)).catch((e) => toast(errorText(e), "error")).finally(() => setBusy(false));
+  };
+  return { offer, waiting: Math.max(0, offers.length - 1), saved, busy, answer, dismiss: () => setSaved(null) };
 }
 /** Short-lived events: volume changes and Bluetooth devices coming and going. */
 export function useMoment(cfg: IslandConfig): Moment | null {

@@ -3,7 +3,7 @@ import { type CSSProperties, type ReactNode, useCallback, useEffect, useLayoutEf
 import { AppIcon } from "@/components/AppIcon";
 import { Glass, RefractionContext, useTheme } from "@/components/Glass";
 import { activate, appMenu, attempt } from "@/core/actions";
-import { importApps, windowsOf } from "@/core/apps";
+import { importApps, stepWindow, windowsOf } from "@/core/apps";
 import { startDrag, useDnd, wasDragged } from "@/core/dnd";
 import { toneAt } from "@/core/backdrop";
 import { contrast, mix, onColor } from "@/core/color";
@@ -15,7 +15,7 @@ import { magnify, spring, type Spring, step } from "@/core/spring";
 import { flushAll, update, useSection } from "@/core/store";
 import { wake } from "@/core/surfaces";
 import { css, dockVars } from "@/core/theme";
-import { closeWindow, openWindow, useWm, workArea } from "@/core/wm";
+import { closeWindow, openWindow, stepAside, useWm, workArea } from "@/core/wm";
 
 interface Item { key: string; kind: "app" | "tool" | "sep" | "clock"; label: string; id?: string; pinned?: boolean; dots?: number; active?: boolean; body?: ReactNode; open?: (e: React.MouseEvent) => void; menu?: (e: React.MouseEvent) => void }
 interface Phys { size: Spring; pos: Spring; seen: boolean }
@@ -236,6 +236,29 @@ export function Dock() {
   // Keep the theme ink while it reads well; otherwise switch to black or white.
   const ink = under && contrast(under, theme.icon) < 3.2 ? onColor(under) : theme.icon;
 
+  // Scrolling on a running app walks through its windows; a click opens the chosen one.
+  const rolled = useRef({ by: 0, at: 0 });
+  const scroll = (i: Item, e: React.WheelEvent) => {
+    const s = useRt.getState(), app = i.id ? s.byId.get(i.id) : undefined;
+    if (!app || !i.dots || drag || s.menu) return;
+    const now = performance.now(), roll = rolled.current, d = Math.abs(e.deltaY) > Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
+    // Touchpads send many small steps, a wheel one big one.
+    if (now - roll.at > 250 || roll.by * d < 0) roll.by = 0;
+    roll.at = now;
+    roll.by += e.deltaMode ? d * 40 : d;
+    if (Math.abs(roll.by) < 50) return;
+    const by = roll.by > 0 ? 1 : -1;
+    roll.by = 0;
+    const next = stepWindow(windowsOf(app, s.running), s.picker?.id === app.id ? s.picker.sel : undefined, by), r = e.currentTarget.getBoundingClientRect();
+    if (next) useRt.setState({ picker: { ...(s.picker?.id === app.id ? s.picker : { id: app.id, x: r.x + r.width / 2, y: r.y + r.height / 2 }), hover: true, sel: next.hwnd } });
+  };
+  const press = (i: Item, e: React.MouseEvent) => {
+    const p = useRt.getState().picker;
+    if (!i.id || p?.id !== i.id || !p.sel) return i.open?.(e);
+    useRt.setState({ picker: null });
+    stepAside();
+    void attempt(native.windowAction(p.sel, "focus"));
+  };
   // Resting on a running app shows its windows, like the taskbar does.
   const hoverItem = flow.find((i) => i.key === hover);
   const peekId = d.hoverPreview && !drag && hoverItem?.dots ? hoverItem.id : undefined;
@@ -243,7 +266,7 @@ export function Dock() {
     if (!peekId) return;
     const t = setTimeout(() => {
       const s = useRt.getState(), r = nodes.current.get(peekId)?.getBoundingClientRect();
-      if (r && !s.menu && !s.control && !s.search && !s.calendar && (!s.picker || s.picker.hover)) useRt.setState({ picker: { id: peekId, x: r.x + r.width / 2, y: r.y + r.height / 2, hover: true } });
+      if (r && !s.menu && !s.control && !s.search && !s.calendar && (!s.picker || (s.picker.hover && s.picker.id !== peekId))) useRt.setState({ picker: { id: peekId, x: r.x + r.width / 2, y: r.y + r.height / 2, hover: true } });
     }, 550);
     return () => clearTimeout(t);
   }, [peekId]);
@@ -264,7 +287,8 @@ export function Dock() {
               style={{ width: i.kind === "clock" ? CLOCK : S, height: S, "--z": S * max } as CSSProperties & Record<string, unknown> as CSSProperties} aria-label={i.kind === "clock" ? "Clock, opens calendar" : i.label}
               onPointerEnter={() => setHover(i.key)} onFocus={(e) => e.currentTarget.matches(":focus-visible") && setHover(i.key)} onBlur={() => setHover(null)}
               onPointerDown={(e) => i.id && startDrag(e, i.id, i.pinned ? "dock" : "library", S)}
-              onClick={(e) => { if (!wasDragged()) i.open?.(e); }}
+              onWheel={(e) => scroll(i, e)}
+              onClick={(e) => { if (!wasDragged()) press(i, e); }}
               onContextMenu={(e) => { if (i.menu) { e.preventDefault(); e.stopPropagation(); setHover(null); i.menu(e); } }}>
               <span className="dock__zoom" style={i.kind === "clock" ? undefined : { width: S * max, height: S * max }}><span className="dock__bounce">{i.id ? <AppIcon id={i.id} size={S * max} /> : i.kind === "tool" ? <span className="dock__toolwrap" style={{ width: S, height: S, transform: `scale(${max})` }}>{i.body}</span> : i.body}</span></span>
               {d.indicators && !!i.dots && i.kind !== "clock" && <span className="dock__dots">{Array.from({ length: Math.min(3, i.dots) }, (_, n) => <i key={n} />)}</span>}

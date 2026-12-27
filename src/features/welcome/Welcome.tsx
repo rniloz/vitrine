@@ -1,16 +1,17 @@
 /** Full-screen presentation: the introduction and what's new. */
 import { Bluetooth, Check, ChevronLeft, ChevronRight, Moon, Search as SearchIcon, Sun, SunMoon, Volume2, Wifi, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
-import { type CSSProperties, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type CSSProperties, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { AppIcon } from "@/components/AppIcon";
 import { PhoneImage } from "@/components/Phone";
-import { funnel, reversed } from "@/core/funnel";
 import { native } from "@/core/native";
 import { endShow, NEWS, type Show } from "@/core/news";
 import { useRt } from "@/core/runtime";
 import { update, useSection } from "@/core/store";
 import { wake } from "@/core/surfaces";
-import { CallCard, DeviceCard, TimerCard } from "@/features/island/cards";
+import { DeviceCard, TimerCard } from "@/features/island/cards";
+import { OfferCard } from "@/features/island/photos";
+import { openWindow } from "@/core/wm";
 
 /** Counts up while the slide is shown, to drive its little film. */
 function useBeat(ms: number) {
@@ -37,41 +38,29 @@ const Bars = () => <span className="isl__bars" data-on aria-hidden><i /><i /><i 
 const Art = () => <span className="isl__cover show__art" />;
 const Screen = ({ children }: { children: ReactNode }) => <div className="show__screen">{children}</div>;
 
-function TimerDemo() {
-  const n = useBeat(1000), s = Math.max(0, 272 - n), small = n % 6 > 3;
-  return (
-    <Screen>
-      <Pill id={small ? "s" : "b"} w={small ? 132 : 340} h={small ? 36 : 68}>
-        {small ? <div className="isl__small"><span /><small className="isl__tag">{Math.floor(s / 60)}:{String(s % 60).padStart(2, "0")}</small></div> : <TimerCard ms={s * 1000} total={300_000} paused={false} />}
-      </Pill>
-    </Screen>
-  );
-}
-function CallDemo() {
-  const n = useBeat(1000), id = useRt((s) => s.apps.find((a) => a.name === "Discord")?.id ?? null);
-  return <Screen><Pill id="c" w={352} h={68}><CallCard app="Discord" icon={id} time={`12:${35 + (n % 20)}`} muted={n % 6 > 3} /></Pill></Screen>;
-}
-function BatteryDemo() {
-  const idle = useBeat(1500) % 3 === 0;
-  return <Screen><Pill id={idle ? "i" : "d"} w={idle ? 118 : 310} h={idle ? 34 : 62}>{!idle && <DeviceCard name="AirPods Pro" joined battery={75} />}</Pill></Screen>;
-}
 const Song = () => <div className="isl__music"><Art /><span>Your music</span><Bars /></div>;
-function NotchDemo() {
-  const shape = useSection("island").shape;
+/** A picture that needs no file: hills under a sky, by day or by night. */
+const Hills = ({ night, className }: { night?: boolean; className?: string }) => <span className={`hills ${className ?? ""}`} data-night={night || undefined} aria-hidden><i /><i /><i /></span>;
+function PhotosDemo() {
+  const n = useBeat(700) % 9, got = Math.min(1, n / 4), open = () => { endShow(); openWindow("settings", { props: { page: "phone" } }); };
   return (
     <>
-      <Screen><Pill id="m" w={260} h={42} notch={shape === "notch"}><Song /></Pill></Screen>
-      <Choice label="Island shape" value={shape} options={[{ id: "pill", name: "Island" }, { id: "notch", name: "Notch" }]} onPick={(v) => update("island", { shape: v })} />
+      <Screen><Pill id={got < 1 ? "r" : "d"} w={352} h={got < 1 ? 92 : 124}><OfferCard o={{ id: "demo", from: "iPhone", count: 1, name: "Sunrise.jpg", total: 2_400_000, got: 2_400_000 * got, ready: got === 1, thumb: null }} art={<Hills />} more={0} busy={false} onAnswer={() => {}} /></Pill></Screen>
+      <button type="button" className="show__side" onClick={open}>Set it up now</button>
     </>
   );
 }
-function FunnelDemo() {
-  const n = useBeat(1500), f = useMemo(() => funnel(300, 180, 150, 262), []), back = useMemo(() => reversed(f), [f]);
+function NightDemo() {
+  const night = useBeat(1900) % 2 === 1;
+  return <div className="show__sky"><Hills /><motion.div initial={false} animate={{ opacity: night ? 1 : 0 }} transition={{ duration: 0.8 }}><Hills night /></motion.div><span className="show__mode">{night ? <Moon size={18} /> : <Sun size={18} />}{night ? "Dark" : "Light"}</span></div>;
+}
+function ScrollDemo() {
+  const at = useBeat(1000) % 3, id = useRt((s) => (s.apps.find((a) => /chrome|edge|explorer/i.test(a.name)) ?? s.apps[0])?.id);
   return (
-    <Screen>
-      <motion.div className="show__win" initial={false} animate={{ ...(n % 2 ? f : back) }} transition={{ duration: 0.62, ease: "linear" }}><header><i /><i /><i /></header><p /><p /><p /></motion.div>
-      <div className="show__tray" />
-    </Screen>
+    <div className="show__scroll">
+      <div>{[0, 1, 2].map((i) => <motion.span key={i} data-on={i === at || undefined} initial={false} animate={{ y: i === at ? -10 : 0, scale: i === at ? 1.05 : 1 }} transition={{ type: "spring", stiffness: 300, damping: 24 }}><Hills night={i === 1} /></motion.span>)}</div>
+      <div className="show__dock">{id && <AppIcon id={id} size={62} />}</div>
+    </div>
   );
 }
 function DockDemo() {
@@ -128,16 +117,14 @@ const SLIDES: Record<Show, Slide[]> = {
     { title: "Search.", text: "Finds apps, files and settings. It also does sums and starts timers.", demo: <SearchDemo />, keys: ["Alt", "Space"] },
     { title: "Island.", text: "Music, volume, timers, calls and headphones. Rest the pointer on it to open it.", demo: <IslandDemo /> },
     { title: "Control.", text: "Wi-Fi, Bluetooth, sound and brightness in one place.", demo: <ControlDemo />, keys: ["Alt", "Shift", "C"] },
-    { title: "iPhone.", text: "Pair it in Settings to see its battery when you open the island.", demo: <PhoneDemo /> },
+    { title: "iPhone.", text: "Pair it in Settings to see its battery, and send photos to this PC.", demo: <PhoneDemo /> },
     { title: "Yours.", text: "Pick a look now. The Appearance Studio changes everything else.", demo: <LookDemo />, keys: ["Alt", "Shift", "S"] },
   ],
   news: [
-    { title: "What’s new.", text: "Vitrine 2.0 gives the island a lot more to do.", demo: <IslandDemo /> },
-    { title: "Timers.", text: "Open the island and press the clock, or type \u201ctimer 5\u201d in Search.", demo: <TimerDemo /> },
-    { title: "Calls.", text: "See how long you’ve been in a voice chat, jump back to it or mute your microphone.", demo: <CallDemo /> },
-    { title: "Headphones.", text: "AirPods and other Bluetooth devices show their battery when they connect.", demo: <BatteryDemo /> },
-    { title: "Or notch.", text: "Choose a shape. You can change it later in the Appearance Studio.", demo: <NotchDemo /> },
-    { title: "Windows.", text: "Vitrine’s own windows now pour into the dock when you minimize them.", demo: <FunnelDemo /> },
+    { title: "What’s new.", text: "Vitrine 2.1 brings photos over from your iPhone, and two smaller things.", demo: <PhoneDemo /> },
+    { title: "Photos.", text: "Send them from your iPhone and accept them on the island. No cable, no app.", demo: <PhotosDemo /> },
+    { title: "Day and night.", text: "Give dark mode its own wallpaper in the Appearance Studio.", demo: <NightDemo /> },
+    { title: "Scroll.", text: "Scroll on a dock icon to go through its windows, then click to open one.", demo: <ScrollDemo /> },
   ],
 };
 

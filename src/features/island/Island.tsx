@@ -12,7 +12,8 @@ import { wake } from "@/core/surfaces";
 import { addMinute, chime, clockText, finishTimer, left, startTimer, stopTimer, toggleTimer, useTimer } from "@/core/timer";
 import { openWindow, workArea } from "@/core/wm";
 import { CallCard, CARD, Countdown, DeviceCard, PhoneCard, TimerCard, TimerPicker } from "./cards";
-import { type Moment, type Song, useCall, useMoment, useSong } from "./useIsland";
+import { OfferCard, SavedCard } from "./photos";
+import { type Moment, type Song, useCall, useMoment, usePhotos, useSong } from "./useIsland";
 
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 const Bars = ({ playing }: { playing: boolean }) => <span className="isl__bars" data-on={playing || undefined} aria-hidden><i /><i /><i /><i /></span>;
@@ -77,6 +78,8 @@ export function Island() {
   const { song, cover, refresh } = useSong(cfg.on && cfg.music);
   const { call, refresh: refreshCall } = useCall(cfg.on && cfg.calls);
   const moment = useMoment(cfg);
+  const { offer, waiting, saved, busy, answer, dismiss } = usePhotos();
+  const photos = !!offer || !!saved;
   const found = useRt((s) => s.phone), phone = cfg.phone ? found : null;
   const toast = useRt((s): Toast | undefined => s.toasts[s.toasts.length - 1]);
   const timer = useTimer((s) => s.t);
@@ -104,13 +107,14 @@ export function Island() {
   }, [timer]);
 
   const message = cfg.messages ? toast : undefined;
-  const view = timer?.done ? "alarm" : moment?.kind === "volume" && !open ? "moment" : message ? "message" : open ? (song ? "song" : "glance") : moment ? "moment" : song?.playing ? "music" : timer ? "timer" : call ? "call" : "idle";
-  useEffect(() => wake(900), [view, message?.id, picking]);
-  if (!cfg.on) return null;
+  const view = timer?.done ? "alarm" : photos ? "photos" : moment?.kind === "volume" && !open ? "moment" : message ? "message" : open ? (song ? "song" : "glance") : moment ? "moment" : song?.playing ? "music" : timer ? "timer" : call ? "call" : "idle";
+  useEffect(() => wake(900), [view, message?.id, picking, offer?.id, offer?.ready, saved]);
+  // Photos need an answer, so they show up even when the island is off.
+  if (!cfg.on && !photos) return null;
   const card = moment?.kind === "phone" || (moment?.kind === "device" && moment.battery !== null);
   const extra = CARD * [phone, timer, call, picking].filter(Boolean).length;
   const size = {
-    message: message ? messageSize(message.text) : { w: 0, h: 0 }, song: { w: 372, h: (song?.duration ? 172 : 142) + extra }, glance: { w: 372, h: 78 + extra }, alarm: { w: 340, h: 68 },
+    message: message ? messageSize(message.text) : { w: 0, h: 0 }, song: { w: 372, h: (song?.duration ? 172 : 142) + extra }, glance: { w: 372, h: 78 + extra }, alarm: { w: 340, h: 68 }, photos: { w: 352, h: offer && !offer.ready ? 92 : 124 },
     moment: card ? { w: 300, h: 60 } : { w: moment?.kind === "device" ? 300 : 244, h: 38 }, music: { w: 214, h: 36 }, timer: { w: 132, h: 36 }, call: { w: 132, h: 36 }, idle: { w: 118, h: 34 },
   }[view];
   const hidden = view === "idle" && cfg.idle === "hidden";
@@ -150,11 +154,12 @@ export function Island() {
         onContextMenu={(e) => { e.preventDefault(); openMenu(e.clientX, e.clientY, [{ label: "Customize island", icon: Palette, run: () => openWindow("studio", { props: { page: "island" } }) }, { label: "Hide the island", run: () => update("island", { on: false }) }], "Dynamic Island"); }}>
         {cfg.look === "glass" && <Glass radius={radius} lens={false} solid="pop" className="isl__glass" style={{ borderRadius: "inherit" }} aria-hidden />}
         <AnimatePresence mode="popLayout" initial={false}>
-          <motion.div key={view === "message" ? `m${message!.id}` : view} className="isl__view" style={{ width: size.w, height: size.h }} initial={{ opacity: 0, scale: 0.86, filter: "blur(6px)" }} animate={{ opacity: 1, scale: 1, filter: "blur(0px)" }} exit={{ opacity: 0, scale: 0.9, filter: "blur(6px)", transition: { duration: 0.12 } }} transition={{ duration: 0.24, delay: 0.05, ease: [0.22, 0.8, 0.24, 1] }}>
+          <motion.div key={view === "message" ? `m${message!.id}` : view === "photos" ? `p${offer?.id ?? "saved"}` : view} className="isl__view" style={{ width: size.w, height: size.h }} initial={{ opacity: 0, scale: 0.86, filter: "blur(6px)" }} animate={{ opacity: 1, scale: 1, filter: "blur(0px)" }} exit={{ opacity: 0, scale: 0.9, filter: "blur(6px)", transition: { duration: 0.12 } }} transition={{ duration: 0.24, delay: 0.05, ease: [0.22, 0.8, 0.24, 1] }}>
             {view === "message" && <div className="isl__line isl__line--text" role="status" aria-live="polite" title="Click to dismiss">{message!.kind === "error" ? <CircleAlert size={17} color="#ff8d92" /> : <Info size={17} />}<span>{message!.text}</span></div>}
             {view === "song" && song && <div className="isl__stack"><SongCard s={song} cover={cover.src} refresh={refresh} onTimer={timer ? undefined : () => setPicking((p) => !p)} />{extras}</div>}
             {view === "glance" && <div className="isl__stack"><Glance close={close} onTimer={timer ? undefined : () => setPicking((p) => !p)} />{extras}</div>}
             {view === "alarm" && timer && <TimerCard done ms={0} total={timer.total} paused={false} onAdd={addMinute} onStop={stopTimer} />}
+            {view === "photos" && (offer ? <OfferCard o={offer} more={waiting} busy={busy} onAnswer={answer} /> : saved && <SavedCard s={saved} onDone={dismiss} />)}
             {view === "moment" && moment && <MomentLine m={moment} />}
             {view === "music" && song && <div className="isl__music" aria-label={`Playing ${song.title}`}><Cover src={cover.src} size={24} /><span>{song.title}</span>{timer && !timer.done ? <small className="isl__tag">{timerText}</small> : call ? <small className="isl__tag isl__tag--call">{callTime}</small> : null}<Bars playing /></div>}
             {view === "timer" && timer && <div className="isl__small" aria-label="Timer"><Countdown part={left(timer, now) / timer.total} size={22} /><small className="isl__tag">{timerText}</small></div>}

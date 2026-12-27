@@ -4,6 +4,7 @@ import { IconTile, useArtwork } from "@/components/AppIcon";
 import { Glass, GlassOrigin, RefractionContext, useAssetPath } from "@/components/Glass";
 import { WallpaperView } from "@/components/WallpaperView";
 import { sceneOf } from "@/core/backdrop";
+import { wallpaperFor } from "@/core/daynight";
 import type { IconsConfig } from "@/core/config";
 import { resolveStyle } from "@/core/iconStyle";
 import { useRt } from "@/core/runtime";
@@ -33,7 +34,7 @@ export function Preview({ draft }: { draft: Draft }) {
   }, []);
   const palette = useRt((s) => s.palette);
   const t = shownTheme(draft.appearance, dark, palette), d = draft.dock;
-  const scene = sceneOf(draft.wallpaper, system, assetPath, true);
+  const scene = sceneOf(wallpaperFor(draft.wallpaper, t.mode === "dark"), system, assetPath, true);
   const wall = useBackdropImage(scene, t.glass.blur, t.glass.saturation, W, H);
   const ids = useMemo(() => (items.length ? items : apps.slice(0, 7).map((a) => a.id)).slice(0, 8), [items, apps]);
   const vertical = d.edge === "left" || d.edge === "right";

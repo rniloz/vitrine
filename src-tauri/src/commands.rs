@@ -4,6 +4,7 @@ use crate::error::{AppError, Result};
 use crate::media::{self, BakeSpec, Media};
 use crate::platform::backdrop::{Backdrop, Surface};
 use crate::platform::overlay::Overlay;
+use crate::photos::{OfferView, PhotoState, Photos, Saved};
 use crate::platform::{self as os, types::*};
 use crate::profiles;
 use serde::Serialize;
@@ -11,6 +12,7 @@ use serde_json::{json, Value};
 use std::collections::{BTreeMap, HashMap};
 use std::path::PathBuf;
 use std::sync::atomic::Ordering::Relaxed;
+use std::sync::Arc;
 use tauri::ipc::{Channel, InvokeResponseBody};
 use tauri::{AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 use tauri_plugin_autostart::ManagerExt;
@@ -344,6 +346,41 @@ pub async fn media_control(action: String) -> Result<()> {
 #[tauri::command]
 pub async fn windows_dark_set(dark: bool) -> Result<()> {
     bg(move || os::theme::set_dark(dark)).await
+}
+// ---------- photos from the phone ----------
+#[tauri::command]
+pub async fn photos_state(p: S<'_, Arc<Photos>>) -> Result<PhotoState> {
+    let p = p.inner().clone();
+    bg(move || Ok(p.state())).await
+}
+#[tauri::command]
+pub async fn photos_set(p: S<'_, Arc<Photos>>, on: bool) -> Result<PhotoState> {
+    let p = p.inner().clone();
+    bg(move || p.set(on).map(|_| p.state())).await
+}
+/// Adds the firewall rule; Windows asks the user first.
+#[tauri::command]
+pub async fn photos_allow(p: S<'_, Arc<Photos>>) -> Result<PhotoState> {
+    let p = p.inner().clone();
+    bg(move || p.allow().map(|_| p.state())).await
+}
+#[tauri::command]
+pub async fn photos_renew(p: S<'_, Arc<Photos>>) -> Result<PhotoState> {
+    let p = p.inner().clone();
+    bg(move || p.renew().map(|_| p.state())).await
+}
+#[tauri::command]
+pub fn photos_list(p: S<Arc<Photos>>) -> Vec<OfferView> {
+    p.list()
+}
+#[tauri::command]
+pub async fn photos_answer(p: S<'_, Arc<Photos>>, id: String, accept: bool) -> Result<Option<Saved>> {
+    let p = p.inner().clone();
+    bg(move || p.answer(&id, accept)).await
+}
+#[tauri::command]
+pub async fn files_copy(paths: Vec<String>) -> Result<()> {
+    bg(move || os::clipboard::copy_files(&paths)).await
 }
 /// Shows the Windows taskbar for a few seconds, for its tray icons.
 #[tauri::command]

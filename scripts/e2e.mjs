@@ -79,7 +79,7 @@ await inv("profile_activate", { id: profile });
 await inv("config_save", { profile, section: "windows", value: { stepAside: false } });
 await inv("config_save", { profile, section: "general", value: { replaceTaskbar: false } });
 // Messages go to plain notifications until the island has its own test.
-await inv("config_save", { profile, section: "island", value: { on: false } });
+await inv("config_save", { profile, section: "island", value: { on: false, calls: false } }); // someone may really be in a call
 await c.js(`location.reload()`);
 await sleep(900);
 await until(() => c.js(`document.querySelectorAll(".dock__item").length > 3`), "fresh profile", 15000);
@@ -98,10 +98,9 @@ try {
     for (let i = 0; i < n; i++) {
       await sleep(900); seen.push(await title());
       if (shots) await c.shot(join(shots, `news-${i + 1}.png`));
-      if (seen.at(-1) === "Or notch.") { await c.click(btn("Notch", "[role=radio]")); await until(async () => (await saved("island"))?.shape === "notch", "notch saved"); await c.click(btn("Island", "[role=radio]")); await until(async () => (await saved("island")).shape === "pill", "back to island"); }
       await c.click(".show__next");
     }
-    same(seen, ["What’s new.", "Timers.", "Calls.", "Headphones.", "Or notch.", "Windows."], "slides");
+    same(seen, ["What’s new.", "Photos.", "Day and night.", "Scroll."], "slides");
     await until(() => c.js(`!document.querySelector(".show")`), "closed");
     await c.click(btn("Tour")); await until(() => c.js(`document.querySelector(".show h2")?.textContent === "This is Vitrine."`), "tour");
     if (shots) for (let i = 0; i < 7; i++) { await sleep(900); await c.shot(join(shots, `intro-${i + 1}.png`)); if (i < 6) await c.click(".show__next"); }
@@ -215,6 +214,17 @@ try {
     ok(!(await c.js(`!!document.querySelector(".pick")`)), "a second click closes the picker");
     for (const w of await running()) await inv("window_action", { hwnd: w.hwnd, action: "minimize" });
     await until(async () => (await running()).every((w) => w.minimized), "both minimized");
+    const wheel = async (d) => { const p = await c.at(dockItem("Glyph Map")); await c.mouse("mouseMoved", p.x, p.y); await c.send("Input.dispatchMouseEvent", { type: "mouseWheel", x: p.x, y: p.y, deltaX: 0, deltaY: d }); await sleep(350); };
+    const picked = () => c.js(`[...document.querySelectorAll(".pick")].findIndex((p) => p.dataset.sel)`);
+    await c.mouse("mouseMoved", 900, 200); await c.js(`window.dispatchEvent(new Event("vitrine:pointer-out"))`); await sleep(400);
+    await wheel(120); await until(async () => (await picked()) >= 0, "a scrolled window"); const one = await picked();
+    await wheel(120); same(await picked(), 1 - one, "next window"); await sleep(700); same(await picked(), 1 - one, "kept while resting");
+    if (shots) await c.shot(join(shots, "dock-scroll.png"));
+    await wheel(-120); same(await picked(), one, "and back");
+    const aim = (await running()).map((w) => w.hwnd).sort((a, b) => a - b)[one];
+    await c.click(dockItem("Glyph Map")); await until(async () => (await running()).some((w) => w.hwnd === aim && !w.minimized), "the scrolled window opened");
+    same((await running()).filter((w) => !w.minimized).length, 1, "only that one"); ok(!(await c.js(`!!document.querySelector(".pick")`)), "previews closed");
+    await inv("window_action", { hwnd: aim, action: "minimize" }); await until(async () => (await running()).every((w) => w.minimized), "minimized again"); await sleep(300);
     const chosen = (await running()).map((w) => w.hwnd).sort((a, b) => a - b)[1];
     await c.click(dockItem("Glyph Map")); await until(() => c.js(`document.querySelectorAll(".pick").length === 2`), "picker again"); await sleep(300);
     await c.click(`(document.querySelectorAll(".pick__open")[1])`);
@@ -375,6 +385,24 @@ try {
     await until(async () => (await pages()) === 1, "stage window", 6000);
     await c.click(btn("Windows", "[role=radio]")); await c.click(btn("Apply"));
     await until(async () => (await pages()) === 0, "stage closed", 6000);
+  });
+
+  await test("changes the live wallpaper between day and night", async () => {
+    await sleep(600); // the last change is still being saved
+    const icon = (n) => join(process.cwd(), "src-tauri", "icons", n);
+    const day = await inv("asset_import", { path: icon("icon.png"), kind: "wallpaper" }), night = await inv("asset_import", { path: icon("128x128.png"), kind: "wallpaper" });
+    await inv("config_save", { profile, section: "wallpaper", value: { source: "image", target: "live", asset: day.id, night: night.id } });
+    const look = await saved("appearance"); await inv("config_save", { profile, section: "appearance", value: { ...look, mode: "light" } });
+    await c.js(`location.reload()`); await sleep(900); await until(() => c.js(`document.querySelectorAll(".dock__item").length > 3`), "reload", 15000);
+    let s; await until(async () => { s = await connect(PORT, (u) => u.includes("#stage"), 2); return true; }, "stage window", 8000);
+    const shows = (a) => until(() => s.js(`(() => { const i = [...document.querySelectorAll("img")]; return i.length === 1 && i[0].src.includes(${JSON.stringify(a.id)}); })()`), `${a.name}`, 8000);
+    await shows(day);
+    await openStudio("Wallpaper"); ok(await c.js(`document.querySelector('[role=switch][aria-label="Use another wallpaper in dark mode"]').getAttribute("aria-checked") === "true"`), "setting on"); if (shots) await c.shot(join(shots, "day-night.png")); await closeWin(".studio");
+    await inv("plugin:event|emit", { event: "hotkey", payload: "search" }); await until(() => c.js(`!!document.querySelector(".search input")`), "search"); await sleep(200); await c.type("dark"); await sleep(500);
+    await c.click(btn("Switch between light and dark", "[role=option]")); await shows(night);
+    s.close(); await inv("config_save", { profile, section: "wallpaper", value: { source: "system" } }); await inv("config_save", { profile, section: "appearance", value: look });
+    await c.js(`location.reload()`); await sleep(900); await until(() => c.js(`document.querySelectorAll(".dock__item").length > 3`), "reload", 15000);
+    await openStudio("Wallpaper");
   });
 
   console.log("Windows");

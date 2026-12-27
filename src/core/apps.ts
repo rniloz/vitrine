@@ -148,3 +148,12 @@ export function moveBefore(list: string[], id: string, before: string | null): s
   const at = before ? rest.indexOf(before) : -1;
   return at < 0 ? [...rest, id] : [...rest.slice(0, at), id, ...rest.slice(at)];
 }
+/** The window one scroll step away; starts next to the one in front. */
+export function stepWindow(wins: RunningWindow[], sel: number | undefined, by: 1 | -1): RunningWindow | undefined {
+  const list = [...wins].sort((a, b) => a.hwnd - b.hwnd);
+  if (!list.length) return undefined;
+  let at = list.findIndex((w) => w.hwnd === sel);
+  if (at < 0) at = list.findIndex((w) => w.foreground);
+  if (at < 0) return by > 0 ? list[0] : list[list.length - 1];
+  return list[(at + by + list.length) % list.length];
+}

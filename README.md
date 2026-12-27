@@ -24,7 +24,7 @@ Change them in Settings > Shortcuts. If another app already owns a combination, 
 
 If an app has several windows open, clicking its icon shows a preview of each so you can pick one. Minimized windows show the last picture Vitrine saw, or just their name.
 
-Resting the pointer on a running app shows its windows too.
+Resting the pointer on a running app shows its windows too. Scroll on the icon to go through them, then click to open the chosen one.
 
 ### Make it yours
 
@@ -38,6 +38,16 @@ Everything is in the Appearance Studio (Alt+Shift+S), with a live preview:
 - **Dock:** position, size, magnification, running marks, launch animation, hover previews and its own glass.
 - **Interface:** window buttons on the right or as colored buttons on the left, corner radius, font and text size.
 - **Colors:** the accent can follow your wallpaper by itself.
+- **Wallpaper:** your own pictures, videos or a gradient, and a second one for dark mode if you like.
+
+### Photos from your iPhone
+
+Turn on Settings > iPhone > Receive photos and allow Vitrine through the Windows firewall, which asks for an administrator once. Then scan the code with your iPhone's camera, choose photos on the page that opens, and accept them on the island. They're saved unchanged to Pictures > Vitrine, and existing files are never overwritten. The page also explains how to send from the Share button with a shortcut.
+
+- It's off until you turn it on, and the firewall rule covers only Vitrine, one port and devices on your own network. Turning the feature off closes the port. The rule itself stays, as "Vitrine photos" in Windows Defender Firewall, until you delete it there.
+- Only someone with the code can send, and only images are taken: up to 50 at a time, 80 MB each. **New code** locks out every phone that scanned the old one.
+- Photos you decline, or don't answer within five minutes, are deleted.
+- Both devices must be on the same network. The connection isn't encrypted, so use it only on a network you trust.
 
 ### Timers and voice chats
 
@@ -95,6 +105,8 @@ End-to-end tests drive a real debug build with mouse and keyboard input:
 npx tauri build --debug --no-bundle
 node scripts/e2e.mjs src-tauri\target\debug\vitrine.exe
 node scripts/e2e-update.mjs old\vitrine.exe new\vitrine.exe   # a debug build and a newer one
+node scripts/e2e-photos.mjs src-tauri\target\debug\vitrine.exe   # sends photos through a headless Edge
+node scripts/e2e-reserve.mjs src-tauri\target\debug\vitrine.exe
 node scripts/e2e-fullscreen.mjs src-tauri\target\debug\vitrine.exe   # covers the screen for a few seconds
 ```
 
@@ -120,6 +132,7 @@ src/                      Interface (React, TypeScript)
 src-tauri/src/            Native side (Rust)
   commands.rs             Everything the interface may ask for
   db.rs, media.rs, profiles.rs
+  photos.rs, photos.html  Receives photos from a phone, and the page it opens
   platform/guard.rs       Validates every path, link and argument before use
   platform/windows/       One module per OS integration
 scripts/                  End-to-end tests and the app icon

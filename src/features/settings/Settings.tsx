@@ -8,6 +8,7 @@ import { toast, useRt } from "@/core/runtime";
 import { applyBoot, flushAll, switchProfile, update, useConfig, useSection } from "@/core/store";
 import { checkForUpdates } from "@/core/updates";
 import { PhoneImage, phoneLine, Ring } from "@/components/Phone";
+import { ReceivePhotos } from "./ReceivePhotos";
 import { comboFrom, comboLabel, comboProblem } from "./shortcuts";
 
 const PAGES = [
@@ -198,6 +199,7 @@ function PhonePage() {
         <Row label="Show in the island" hint="On hover, when it connects, and when its battery reaches 20% or 10%"><Toggle label="Show iPhone in the island" on={i.phone} onChange={(phone) => update("island", { phone })} /></Row>
       </Group>
       {p && !v && <p className="lead">On your iPhone, open Settings &gt; Bluetooth and keep that screen open. Then press Connect, choose Add device in Windows, pick your iPhone and confirm the code on both.</p>}
+      <ReceivePhotos />
       <p className="lead">Vitrine can read the connection and battery. Windows doesn't let apps read an iPhone's notifications, messages or calls. The photo comes from Apple's server, which sees only the model.</p>
     </>
   );
