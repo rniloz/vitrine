@@ -45,7 +45,7 @@ export function ThemePage({ a, theme }: P) {
       <Group title="Light"><div className="themes">{THEMES.filter((t) => t.mode === "light").map((t) => <ThemeCard key={t.id} t={t} on={same(t)} pick={() => pickTheme(t)} />)}</div></Group>
       <Group title="Dark"><div className="themes">{THEMES.filter((t) => t.mode === "dark").map((t) => <ThemeCard key={t.id} t={t} on={same(t)} pick={() => pickTheme(t)} />)}</div></Group>
       <Group title="Behavior">
-        <Row label="Blur what's behind" hint="Blurs apps and videos behind the glass as they move. Uses more power, and Windows leaves Vitrine out of screenshots and screen sharing. Off: the glass shows your wallpaper."><Toggle label="Blur what's behind" on={a.blurBehind} onChange={(blurBehind) => editDraft("appearance", { blurBehind })} /></Row>
+        <Row label="Blur what's behind" hint="Blurs apps and videos behind the glass as they move. Uses more power. Off: the glass shows your wallpaper."><Toggle label="Blur what's behind" on={a.blurBehind} onChange={(blurBehind) => editDraft("appearance", { blurBehind })} /></Row>
       </Group>
     </>
   );
