@@ -28,6 +28,86 @@ pub struct Overlay {
     pub replace_taskbar: AtomicBool,
     /// Until then (ms) the Windows taskbar is shown anyway.
     pub peek_until: AtomicI64,
+    /// Screen edges kept free for the dock and the menu bar.
+    pub reserved: Mutex<Option<Reserved>>,
+}
+
+/// What maximised windows must leave free, in physical pixels.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Reserved {
+    pub edge: String,
+    pub dock: i32,
+    pub bar: i32,
+    pub replace_taskbar: bool,
+}
+impl Reserved {
+    /// Whether the work area `w` of monitor `m` lacks some of the reserved space.
+    fn missing(&self, m: RECT, w: RECT) -> bool {
+        let dock = match self.edge.as_str() {
+            "top" => w.top - m.top,
+            "left" => w.left - m.left,
+            "right" => m.right - w.right,
+            _ => m.bottom - w.bottom,
+        };
+        w.top - m.top < self.bar || dock < self.dock
+    }
+}
+pub fn reserve_edges(h: HWND, r: &Reserved) {
+    let m = monitor_rect(h);
+    // Windows still keeps the hidden taskbar's strip free; only add the rest.
+    let kept = if r.replace_taskbar { super::shell::taskbar_reservation(m, &r.edge) } else { 0 };
+    super::shell::reserve(h, m, &r.edge, (r.dock - kept).clamp(0, 400));
+    if let Some(b) = super::shell::menu_bar_window() {
+        super::shell::reserve(b, m, "top", r.bar);
+    }
+}
+/// Explorer holds the list of reserved edges and forgets it when it restarts,
+/// which leaves the menu bar on top of maximised windows. Notices missing
+/// space and reserves it again.
+pub fn keep_reserved(app: AppHandle) {
+    /// Seconds a new Explorer gets to lay out its own taskbar first.
+    const SETTLE: u32 = 3;
+    /// Windows may refuse the space for good, so don't ask forever.
+    const TRIES: u32 = 5;
+    std::thread::spawn(move || {
+        let (mut explorer, mut wait, mut tries) = (0isize, SETTLE, 0u32);
+        loop {
+            std::thread::sleep(Duration::from_secs(1));
+            let Some(tray) = super::shell::tray() else { continue };
+            if tray.0 as isize != explorer {
+                (explorer, wait, tries) = (tray.0 as isize, SETTLE, 0);
+            }
+            if wait > 0 {
+                wait -= 1;
+                continue;
+            }
+            let missing = || {
+                let o = app.state::<Overlay>();
+                let r = o.reserved.lock().ok()?.clone()?;
+                let h = app.get_webview_window("overlay")?.hwnd().ok()?;
+                let mi = monitor_info(h);
+                r.missing(mi.rcMonitor, mi.rcWork).then_some(())
+            };
+            if missing().is_none() {
+                tries = 0;
+                continue;
+            }
+            if tries >= TRIES {
+                continue;
+            }
+            tries += 1;
+            wait = 1;
+            let a = app.clone();
+            let _ = app.run_on_main_thread(move || {
+                // Read again here: quitting or a new setting may have come first.
+                let r = a.state::<Overlay>().reserved.lock().ok().and_then(|r| r.clone());
+                if let (Some(r), Some(h)) = (r, a.get_webview_window("overlay").and_then(|w| w.hwnd().ok())) {
+                    reserve_edges(h, &r);
+                    let _ = a.emit_to("overlay", "metrics", ());
+                }
+            });
+        }
+    });
 }
 
 const FRAME: u32 = WS_CAPTION.0 | WS_SYSMENU.0 | WS_THICKFRAME.0 | WS_MINIMIZEBOX.0 | WS_MAXIMIZEBOX.0;
@@ -115,12 +195,15 @@ unsafe fn click_through(h: HWND, on: bool) {
         SetWindowLongPtrW(h, GWL_EXSTYLE, next);
     }
 }
-pub fn monitor_rect(h: HWND) -> RECT {
+fn monitor_info(h: HWND) -> MONITORINFO {
     unsafe {
         let mut mi = MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..Default::default() };
         let _ = GetMonitorInfoW(MonitorFromWindow(h, MONITOR_DEFAULTTONEAREST), &mut mi);
-        mi.rcMonitor
+        mi
     }
+}
+pub fn monitor_rect(h: HWND) -> RECT {
+    monitor_info(h).rcMonitor
 }
 unsafe fn is_fullscreen(h: HWND, m: RECT) -> bool {
     let mut r = RECT::default();
@@ -244,4 +327,20 @@ pub fn watch(app: AppHandle) {
             }
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn notices_lost_space() {
+        let m = RECT { left: 0, top: 0, right: 1920, bottom: 1080 };
+        let work = |top, bottom| RECT { top, bottom, ..m };
+        let r = Reserved { edge: "bottom".into(), dock: 90, bar: 34, replace_taskbar: true };
+        assert!(!r.missing(m, work(34, 990)));
+        // Only the taskbar's own strip is left after Explorer restarts.
+        assert!(r.missing(m, work(0, 1028)));
+        assert!(r.missing(m, work(34, 1028)));
+        assert!(!Reserved { edge: "bottom".into(), ..Default::default() }.missing(m, m));
+    }
 }

@@ -78,6 +78,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     place(&w, None)?;
     platform::overlay::prepare(&w);
     platform::overlay::watch(app.handle().clone());
+    platform::overlay::keep_reserved(app.handle().clone());
     platform::audio::watch(app.handle().clone());
     if let Ok(h) = w.hwnd() {
         platform::switcher::start(app.handle().clone(), h.0 as isize);
@@ -156,6 +157,9 @@ fn main() {
         Ok(app) => app.run(|app, e| {
             if let tauri::RunEvent::Exit = e {
                 platform::calls::release();
+                if let Ok(mut r) = app.state::<Overlay>().reserved.lock() {
+                    *r = None;
+                }
                 if app.state::<Overlay>().replace_taskbar.swap(false, Relaxed) {
                     platform::shell::restore_taskbars();
                 }
