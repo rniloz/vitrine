@@ -62,3 +62,5 @@
 .show__sky--center { display: grid; place-items: center; } .show__sky--center > *:not(.hills) { position: relative; } .show__art { display: block; width: 100%; height: 100%; }
 .show__side:disabled { opacity: 1; color: #6fd08c; }
 .show__sky--center .hills i:nth-child(1) { display: none; } .show .wg { text-align: left; }
+.show__more { display: grid; justify-items: end; gap: 14px; }
+.show__dock > .show__etc { display: flex; align-items: center; justify-content: center; gap: 5px; width: 54px; height: 54px; border-radius: 16px; background: rgb(255 255 255 / 0.16); } .show__etc i { width: 6px; height: 6px; border-radius: 50%; background: #fff; }

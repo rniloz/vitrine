@@ -148,6 +148,12 @@ export function moveBefore(list: string[], id: string, before: string | null): s
   const at = before ? rest.indexOf(before) : -1;
   return at < 0 ? [...rest, id] : [...rest.slice(0, at), id, ...rest.slice(at)];
 }
+/** How many of the dock's apps stay visible; the rest goes behind "...". */
+export function visibleApps(total: number, limit: number, fits: (n: number) => boolean): number {
+  let n = limit ? Math.min(total, limit) : total;
+  while (n > 1 && !fits(n)) n--;
+  return n;
+}
 /** The window one scroll step away; starts next to the one in front. */
 export function stepWindow(wins: RunningWindow[], sel: number | undefined, by: 1 | -1): RunningWindow | undefined {
   const list = [...wins].sort((a, b) => a.hwnd - b.hwnd);

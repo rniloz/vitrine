@@ -143,3 +143,13 @@
 .update__icon { display: grid; place-items: center; width: 40px; height: 40px; flex: none; border-radius: 12px; background: var(--accent); color: var(--on-accent); }
 .pick[data-sel] .pick__open { background: var(--fill-2); box-shadow: 0 0 0 2px var(--accent); }
 .stage__layer { position: fixed; inset: 0; }
+
+/* Apps behind the dock's "..." button */
+.morewrap { position: fixed; z-index: 5900; }
+.more { display: grid; overflow: hidden auto; scrollbar-width: none; }
+.more__app { position: relative; display: grid; place-items: center; border-radius: 16px; touch-action: none; transition: background var(--fast); }
+.more__app:hover, .more__app:focus-visible { background: var(--fill-2); }
+.more__app:active .ico { filter: brightness(0.78); }
+.more__dots { position: absolute; bottom: 1px; left: 50%; translate: -50% 0; display: flex; gap: 3px; }
+.more__dots i { width: 4px; height: 4px; border-radius: 2px; background: var(--text); opacity: 0.75; }
+.more__app[data-active] .more__dots i:first-child { width: 12px; background: var(--accent); opacity: 1; }

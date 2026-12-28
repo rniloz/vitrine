@@ -100,7 +100,7 @@ try {
       if (shots) await c.shot(join(shots, `news-${i + 1}.png`));
       await c.click(".show__next");
     }
-    same(seen, ["Widgets.", "Clock.", "Music."], "slides");
+    same(seen, ["More apps."], "slides");
     await until(() => c.js(`!document.querySelector(".show")`), "closed");
     await c.click(btn("Tour")); await until(() => c.js(`document.querySelector(".show h2")?.textContent === "This is Vitrine."`), "tour");
     if (shots) for (let i = 0; i < 7; i++) { await sleep(900); await c.shot(join(shots, `intro-${i + 1}.png`)); if (i < 6) await c.click(".show__next"); }

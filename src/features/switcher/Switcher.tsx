@@ -42,7 +42,7 @@ export function Switcher() {
   useEffect(() => { if (booted) void native.switcherOptions({ on: cfg.on, group: cfg.group, minimized: cfg.minimized }).catch(() => {}); }, [booted, cfg.on, cfg.group, cfg.minimized]);
   useEffect(() => {
     const stop = on<{ open: boolean; index?: number; windows?: RunningWindow[] }>("switcher", (e) => {
-      if (e.open) useRt.setState({ picker: null, menu: null, search: false, control: false, calendar: null });
+      if (e.open) useRt.setState({ picker: null, more: null, menu: null, search: false, control: false, calendar: null });
       setS((o) => ({ open: e.open, index: e.index ?? o.index, windows: e.windows ?? o.windows }));
     });
     return () => void stop.then((f) => f());
