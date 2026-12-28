@@ -4,7 +4,7 @@ import { useRt } from "./runtime";
 import { newer } from "./updates";
 
 /** The latest version that has something to present. Raise it with new slides. */
-export const NEWS = "2.3.0";
+export const NEWS = "2.4.0";
 const KEY = "vitrine.news";
 
 export type Show = "intro" | "news";

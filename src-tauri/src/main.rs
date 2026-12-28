@@ -156,7 +156,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             boot, config_save, profile_create, profile_rename, profile_delete, profile_activate, profile_reset, profile_export, profile_import,
             asset_import, asset_remove, asset_palette, wallpaper_system, wallpaper_apply, wallpaper_restore, stage_set, stage_regions,
-            apps_scan, apps_icons, app_import, app_launch, windows_list, window_preview, window_action, files_search, file_icon, open_target, reveal, system_action,
+            apps_scan, apps_icons, app_import, app_launch, windows_list, window_app, window_preview, window_action, files_search, file_icon, open_target, reveal, system_action,
             history_add, history_list, history_clear, status, volume_set, mic_mute, brightness_set, radio_set, media_control, windows_dark_set,
             taskbar_peek, metrics, overlay_regions, overlay_options, overlay_focus, overlay_release_focus, overlay_ready, live_glass,
             photos_state, photos_set, photos_allow, photos_renew, photos_list, photos_answer, files_copy,

@@ -154,6 +154,7 @@ const SLIDES: Record<Show, Slide[]> = {
     { since: "", title: "Yours.", text: "Pick a look now. The Appearance Studio changes everything else.", demo: <LookDemo />, keys: ["Alt", "Shift", "S"] },
   ],
   news: [
+    { since: "2.4.0", title: "Every app.", text: "Anything with an open window now shows in the dock, even programs that aren’t in the Start menu.", demo: <DockDemo /> },
     { since: "2.3.0", title: "More apps.", text: "Apps that don’t fit in the dock now wait behind a ... button. Choose how many stay in Appearance Studio, under Dock.", demo: <MoreDemo /> },
     { since: "2.2.0", title: "Widgets.", text: "Put a clock, music, weather and more on your wallpaper, behind your windows.", demo: <KindsDemo /> },
     { since: "2.2.0", title: "Clock.", text: "Pick a style and add it. Drag it on the desktop to move it, or right-click it to edit.", demo: <ClockDemo /> },

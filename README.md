@@ -35,7 +35,7 @@ Everything is in the Appearance Studio (Alt+Shift+S), with a live preview:
 - **Dynamic Island:** a pill, or a notch, at the top center that grows for music, volume changes, timers, voice chats, Bluetooth devices with their battery, and Vitrine's messages. Rest the pointer on it for music controls. Choose its look, size and what it shows, keep it visible over full-screen apps, or turn it off.
 - **iPhone:** pair it over Bluetooth in Settings > iPhone to see its picture, name and battery when you hover over the island, and get a message when it connects or runs low. The photo is loaded from Apple's server by model. Windows doesn't let apps read its notifications, messages or calls.
 - **Alt+Tab:** previews, icons or a list, with size, position, dimming, one entry per app, and minimized windows on or off. Full-screen apps, and apps running as administrator, keep the Windows switcher.
-- **Dock:** position, size, magnification, running marks, launch animation, hover previews and its own glass. Apps that don't fit wait behind a "..." button, and you can choose how many stay in the dock.
+- **Dock:** position, size, magnification, running marks, launch animation, hover previews and its own glass. Apps that don't fit wait behind a "..." button, and you can choose how many stay in the dock. Every app with an open window shows up, also portable programs that aren't in the Start menu.
 - **Interface:** window buttons on the right or as colored buttons on the left, corner radius, font and text size.
 - **Colors:** the accent can follow your wallpaper by itself.
 - **Wallpaper:** your own pictures, videos or a gradient, and a second one for dark mode if you like.

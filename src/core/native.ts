@@ -7,7 +7,7 @@ export interface Profile { id: number; name: string; active: boolean; updatedAt:
 export interface Asset { id: string; kind: "icon" | "wallpaper"; name: string; path: string; mask: string | null }
 export interface Usage { id: string; launches: number; last: number }
 export interface Boot { profile: number; profiles: Profile[]; sections: Record<string, unknown>; usage: Usage[]; assets: Asset[]; dark: boolean; animations: boolean; dataDir: string }
-export interface AppEntry { id: string; name: string; kind: "installed" | "imported"; aumid: string | null; path: string | null; args: string | null; category: string; icon: string | null; mask: string | null }
+export interface AppEntry { id: string; name: string; kind: "installed" | "imported" | "running"; aumid: string | null; path: string | null; args: string | null; category: string; icon: string | null; mask: string | null }
 export interface RunningWindow { hwnd: number; title: string; exe: string; aumid: string | null; minimized: boolean; foreground: boolean }
 export interface FileHit { path: string; name: string; isDir: boolean; size: number; modified: number }
 export interface FileSearch { hits: FileHit[]; source: "index" | "scan"; note: string | null }
@@ -62,6 +62,7 @@ export const native = {
   importApp: (path: string) => invoke<{ entry: AppEntry; realPath: string | null }>("app_import", { path }),
   launch: (t: { id: string; aumid: string | null; path: string | null; args: string | null; admin?: boolean }) => invoke<Usage[]>("app_launch", { target: t }),
   windows: () => invoke<RunningWindow[]>("windows_list"),
+  windowApp: (hwnd: number, id: string) => invoke<AppEntry>("window_app", { hwnd, id }),
   windowPreview: (hwnd: number) => invoke<string | null>("window_preview", { hwnd }),
   windowAction: (hwnd: number, action: "focus" | "minimize" | "close") => invoke<void>("window_action", { hwnd, action }),
   searchFiles: (query: string, limit: number) => invoke<FileSearch>("files_search", { query, limit }),

@@ -16,6 +16,9 @@ interface RtState {
   /** Icon files for imported apps; `null` entry means the file is gone. */
   importedIcons: Record<string, { icon: string | null; mask: string | null } | null>;
   apps: App[];
+  /** Open apps that aren't in the app list, such as portable programs. Only the dock shows them. */
+  strays: App[];
+  /** All of `apps` and `strays`. */
   byId: Map<string, App>;
   running: RunningWindow[];
   usage: Usage[];
@@ -61,7 +64,7 @@ interface RtState {
   shortcutErrors: Record<string, string>;
 }
 export const useRt = create<RtState>(() => ({
-  installed: [], scan: "loading", scanError: "", importedIcons: {}, apps: [], byId: new Map(), running: [], usage: [], assets: [], metrics: null,
+  installed: [], scan: "loading", scanError: "", importedIcons: {}, apps: [], strays: [], byId: new Map(), running: [], usage: [], assets: [], metrics: null,
   systemWallpaper: { path: null, foreign: false, color: "#1d2433" }, systemDark: false, animations: true, dataDir: "", search: false, control: false, dockHidden: false, fullscreen: false, ownFront: false, menu: null, picker: null, more: null, calendar: null, controlTop: false, palette: [], phone: null, show: null, widget: null, update: null, updating: null, toasts: [], launching: {}, tones: 0, liveTone: null, shortcutErrors: {},
 }));
 
