@@ -2,15 +2,16 @@ use crate::media::{glyph_mask, hash_hex, save_png, trim_icon};
 use image::RgbaImage;
 use std::path::Path;
 use windows::core::{Interface, HSTRING};
-use windows::Win32::Foundation::SIZE;
+use windows::Win32::Foundation::{HWND, LPARAM, SIZE, WPARAM};
 use windows::Win32::Graphics::Gdi::*;
 use windows::Win32::System::Com::{CoInitializeEx, CoUninitialize, COINIT_APARTMENTTHREADED};
 use windows::Win32::UI::Shell::*;
+use windows::Win32::UI::WindowsAndMessaging::*;
 
 /// Bump when extraction changes, so old cache files are replaced.
 const REV: u32 = 2;
 
-unsafe fn to_rgba(hbm: HBITMAP) -> Option<RgbaImage> {
+unsafe fn to_rgba(hbm: HBITMAP, premultiplied: bool) -> Option<RgbaImage> {
     let mut bm = BITMAP::default();
     if GetObjectW(hbm.into(), size_of::<BITMAP>() as i32, Some(&mut bm as *mut _ as _)) == 0 {
         return None;
@@ -32,7 +33,7 @@ unsafe fn to_rgba(hbm: HBITMAP) -> Option<RgbaImage> {
         p.swap(0, 2);
         if opaque {
             p[3] = 255;
-        } else if p[3] > 0 && p[3] < 255 {
+        } else if premultiplied && p[3] > 0 && p[3] < 255 {
             // The shell hands out premultiplied alpha.
             let a = p[3] as u32;
             for c in &mut p[..3] {
@@ -46,8 +47,30 @@ unsafe fn to_rgba(hbm: HBITMAP) -> Option<RgbaImage> {
 pub unsafe fn extract(item: &IShellItem) -> Option<RgbaImage> {
     let f: IShellItemImageFactory = item.cast().ok()?;
     let hbm = f.GetImage(SIZE { cx: 256, cy: 256 }, SIIGBF_ICONONLY | SIIGBF_BIGGERSIZEOK).ok()?;
-    let img = to_rgba(hbm);
+    let img = to_rgba(hbm, true);
     let _ = DeleteObject(hbm.into());
+    img.map(trim_icon)
+}
+
+/// The icon a window carries itself, as the taskbar shows it.
+pub unsafe fn of_window(h: HWND) -> Option<RgbaImage> {
+    let mut found = 0usize;
+    // A window that hangs must not hold this up.
+    let _ = SendMessageTimeoutW(h, WM_GETICON, WPARAM(ICON_BIG as usize), LPARAM(0), SMTO_ABORTIFHUNG, 300, Some(&mut found));
+    if found == 0 {
+        found = GetClassLongPtrW(h, GCLP_HICON);
+    }
+    if found == 0 {
+        return None;
+    }
+    let mut info = ICONINFO::default();
+    GetIconInfo(HICON(found as _), &mut info).ok()?;
+    let img = if info.hbmColor.is_invalid() { None } else { to_rgba(info.hbmColor, false) };
+    for b in [info.hbmColor, info.hbmMask] {
+        if !b.is_invalid() {
+            let _ = DeleteObject(b.into());
+        }
+    }
     img.map(trim_icon)
 }
 
@@ -86,10 +109,15 @@ pub fn extract_many(ids: Vec<String>, dir: std::path::PathBuf) -> Vec<(String, O
 pub unsafe fn cached(item: &IShellItem, dir: &Path, key: &str, refresh: bool) -> (Option<String>, Option<String>) {
     let (png, mask) = (dir.join(format!("{key}-{REV}.png")), dir.join(format!("{key}-{REV}.mask.png")));
     if refresh || !png.exists() || !mask.exists() {
-        let Some(img) = extract(item) else { return (None, None) };
-        if save_png(&img, &png).is_err() || save_png(&glyph_mask(&img), &mask).is_err() {
-            return (None, None);
-        }
+        return extract(item).map(|img| save(&img, dir, key)).unwrap_or_default();
+    }
+    (Some(png.to_string_lossy().into()), Some(mask.to_string_lossy().into()))
+}
+/// Writes an icon and its glyph mask; returns their paths.
+pub fn save(img: &RgbaImage, dir: &Path, key: &str) -> (Option<String>, Option<String>) {
+    let (png, mask) = (dir.join(format!("{key}-{REV}.png")), dir.join(format!("{key}-{REV}.mask.png")));
+    if save_png(img, &png).is_err() || save_png(&glyph_mask(img), &mask).is_err() {
+        return (None, None);
     }
     (Some(png.to_string_lossy().into()), Some(mask.to_string_lossy().into()))
 }

@@ -1,10 +1,11 @@
 /**
  * Checks the dock's "..." button: apps that don't fit, or go over the chosen
- * number, wait in its popup. Opens and closes nothing but charmap.exe:
+ * number, wait in its popup. Also that programs outside the app list show up
+ * while they are open. Opens charmap.exe, a tiny program it builds and a script:
  *   node scripts/e2e-dock.mjs path\\to\\vitrine.exe [--shots dir]
  */
-import { spawn } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { execFileSync, spawn } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { connect, skipShow, sleep } from "./cdp.mjs";
@@ -14,6 +15,7 @@ const shots = process.argv.includes("--shots") ? process.argv[process.argv.index
 const env = { ...process.env, VITRINE_DEBUG_PORT: String(PORT), VITRINE_DATA_DIR: join(tmp, "data"), VITRINE_ISOLATE: "1" };
 const ok = (v, msg) => { if (!v) throw new Error(msg); console.log(`  ok    ${msg}`); };
 let proc, c, code = 0;
+const extras = [];
 const until = async (f, what, ms = 6000) => { for (const t = Date.now(); Date.now() - t < ms; await sleep(100)) if (await f().catch(() => false)) return; throw new Error(`Timed out: ${what}`); };
 const MORE = '.dock__item[aria-label*=" more app"]';
 try {
@@ -79,6 +81,31 @@ try {
     for (const w of await mine()) if (!had.includes(w.hwnd)) await inv("window_action", { hwnd: w.hwnd, action: "close" });
   } else console.log("  note  charmap isn't listed, so opening an app wasn't checked");
 
+  // A portable program and a script: neither is in the Start menu.
+  const src = join(tmp, "p.cs"), portable = join(tmp, "portable-tool.exe"), script = join(tmp, "s.vbs");
+  writeFileSync(src, `using System.Drawing;using System.Windows.Forms;[assembly:System.Reflection.AssemblyTitle("Portable Tool")]class P{static void Main(){var f=new Form{Text="Portable window",Size=new Size(260,140),Icon=SystemIcons.Shield};Application.Run(f);}}`);
+  writeFileSync(script, `MsgBox "Closes by itself", 0, "Script window"`);
+  execFileSync("C:\\Windows\\Microsoft.NET\\Framework64\\v4.0.30319\\csc.exe", ["/nologo", "/target:winexe", "/r:System.Windows.Forms.dll,System.Drawing.dll", `/out:${portable}`, src]);
+  await set({ items: apps.slice(0, 3), maxApps: 0 });
+  const names = () => c.js(`[...document.querySelectorAll('.dock__item[data-kind="app"]')].map((b) => b.getAttribute("aria-label"))`);
+  const art = (n) => c.js(`document.querySelector('.dock__item[aria-label=${JSON.stringify(n)}] :is(img, .ico__mask)') !== null`);
+  extras.push(spawn(portable, { stdio: "ignore" }), spawn("wscript", [script], { stdio: "ignore" }));
+  await until(async () => { const l = await names(); return l.includes("Portable Tool") && l.includes("Script window"); }, "programs outside the app list show up", 9000);
+  ok((await art("Portable Tool")) && (await art("Script window")), "programs outside the app list show up with name and icon");
+  if (shots) await c.shot(join(shots, "strays.png"));
+  const labels = async (n) => { const p = await c.at(`.dock__item[aria-label=${JSON.stringify(n)}]`); for (const t of ["mousePressed", "mouseReleased"]) await c.mouse(t, p.x, p.y, { button: "right" }); await until(() => c.js(`!!document.querySelector("[role=menuitem]")`), "menu"); return c.js(`[...document.querySelectorAll("[role=menuitem]")].map((b) => b.textContent.trim())`); };
+  const own = await labels("Script window");
+  ok(!own.some((l) => /Pin to dock|Open another|administrator/.test(l)) && own.includes("Close window"), "a script can't be pinned or started again, only closed");
+  await c.key("Escape"); await sleep(300);
+  ok((await labels("Portable Tool")).includes("Pin to dock"), "a portable program can be pinned");
+  await c.click(c.text("Pin to dock", "[role=menuitem]"));
+  await until(async () => (await saved()).some((i) => i.startsWith("imp:")), "pinned");
+  await sleep(600);
+  ok((await names()).filter((n) => n === "Portable Tool").length === 1, "pinning keeps its name and adds no double");
+  extras.forEach((p) => p.kill());
+  await until(async () => { const l = await names(); return l.includes("Portable Tool") && !l.includes("Script window"); }, "closed apps leave, pinned ones stay", 6000);
+  console.log("  ok    closed apps leave, pinned ones stay");
+
   for (const edge of ["bottom", "top", "left", "right"]) {
     await set({ items: apps.slice(0, 60), maxApps: 0, edge });
     const n = await shown(), s = await c.js(`document.querySelector('.dock__item[data-kind="app"]').offsetWidth`);
@@ -95,6 +122,7 @@ try {
   console.log(`  FAIL  ${e.message}`);
   if (shots) await c?.shot(join(shots, "more-fail.png")).catch(() => {});
 } finally {
+  extras.forEach((p) => p.kill());
   const gone = new Promise((r) => proc?.once("exit", r));
   c?.js(`window.__TAURI_INTERNALS__.invoke("quit")`).catch(() => {});
   await Promise.race([gone, sleep(4000).then(() => proc?.kill())]);

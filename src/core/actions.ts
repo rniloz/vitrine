@@ -1,6 +1,6 @@
 /** User-level actions shared by the dock, library, search and menus. */
 import { AppWindow, ArrowDownToLine, EyeOff, Eye, FolderOpen, Minus, Palette, Pin, PinOff, Play, ShieldCheck, Star, StarOff, Trash2, X } from "lucide-react";
-import { removeImported, windowsOf } from "./apps";
+import { canOpen, canPin, importApps, isStray, removeImported, windowsOf } from "./apps";
 import type { Folder } from "./config";
 import { errorText, native } from "./native";
 import { type App, type MenuItem, openMenu, toast, useRt } from "./runtime";
@@ -56,8 +56,18 @@ export async function activate(app: App, icon?: DOMRect) {
 }
 
 export const isPinned = (id: string) => useConfig.getState().config.dock.items.includes(id);
-export const pin = (id: string, at?: number) =>
-  update("dock", (d) => {
+/** An app that is only known because it's open joins the app list first. */
+async function pinStray(id: string, at?: number) {
+  const app = useRt.getState().byId.get(id);
+  if (!app) return;
+  if (!canPin(app) || !app.path) return toast(`${app.name} can't be pinned, because it can't be started by itself.`);
+  for (const added of await importApps([app.path])) {
+    update("library", (l) => ({ names: { ...l.names, [added]: l.names[added] ?? app.name } }));
+    pin(added, at);
+  }
+}
+export const pin = (id: string, at?: number): void =>
+  isStray(id) ? void pinStray(id, at) : update("dock", (d) => {
     const rest = d.items.filter((x) => x !== id);
     const i = at ?? rest.length;
     return { items: [...rest.slice(0, i), id, ...rest.slice(i)] };
@@ -82,18 +92,22 @@ export function appMenu(app: App, e: { clientX: number; clientY: number }) {
   const [fav, hid, pinned] = [config.library.favorites.includes(app.id), config.library.hidden.includes(app.id), config.dock.items.includes(app.id)];
   const sep: MenuItem = { label: "", separator: true };
   const file = app.realPath && /^[a-z]:\\/i.test(app.realPath) ? app.realPath : app.path && /^[a-z]:\\/i.test(app.path) ? app.path : null;
+  // The library only holds apps from the app list.
+  const known = !isStray(app.id);
   const items: MenuItem[] = [
     ...wins.slice(0, 6).map((w): MenuItem => ({ label: w.title, icon: w.minimized ? Minus : AppWindow, run: () => void attempt(native.windowAction(w.hwnd, "focus")) })),
     ...(wins.length ? [sep] : []),
-    { label: wins.length ? "Open another window" : "Open", icon: Play, run: () => void launch(app) },
-    ...(file?.toLowerCase().endsWith(".exe") ? [{ label: "Run as administrator", icon: ShieldCheck, note: "Windows asks first", run: () => void launch(app, true) }] : []),
+    ...(canOpen(app) ? [{ label: wins.length ? "Open another window" : "Open", icon: Play, run: () => void launch(app) }] : []),
+    ...(canOpen(app) && file?.toLowerCase().endsWith(".exe") ? [{ label: "Run as administrator", icon: ShieldCheck, note: "Windows asks first", run: () => void launch(app, true) }] : []),
     ...(file ? [{ label: "Show in Explorer", icon: FolderOpen, run: () => void attempt(native.reveal(file)) }] : []),
-    sep,
-    { label: "Customize icon", icon: Palette, run: () => editIcon(app.id) },
-    pinned ? { label: "Remove from dock", icon: PinOff, run: () => unpin(app.id) } : { label: "Pin to dock", icon: Pin, run: () => pin(app.id) },
+    ...(known || canPin(app) ? [sep] : []),
+    ...(known ? [{ label: "Customize icon", icon: Palette, run: () => editIcon(app.id) }] : []),
+    ...(pinned ? [{ label: "Remove from dock", icon: PinOff, run: () => unpin(app.id) }] : canPin(app) ? [{ label: "Pin to dock", icon: Pin, run: () => pin(app.id) }] : []),
+    ...(known ? [
     fav ? { label: "Remove from favorites", icon: StarOff, run: () => toggleIn("favorites", app.id) } : { label: "Add to favorites", icon: Star, run: () => toggleIn("favorites", app.id) },
     { label: "Name, category and folder", icon: ArrowDownToLine, run: () => openWindow("app", { key: `app:${app.id}`, props: { id: app.id } }) },
     { label: hid ? "Show in library" : "Hide from library", icon: hid ? Eye : EyeOff, run: () => toggleIn("hidden", app.id) },
+    ] : []),
     ...(wins.length ? [sep, { label: wins.length > 1 ? "Close all windows" : "Close window", icon: X, run: () => wins.forEach((w) => void attempt(native.windowAction(w.hwnd, "close"))) }] : []),
     ...(app.kind === "imported" ? [{ label: "Remove from Vitrine", icon: Trash2, danger: true, run: () => removeImported(app.id) }] : []),
   ];

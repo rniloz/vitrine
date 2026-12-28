@@ -30,7 +30,8 @@ impl<T> Cap<T> {
 pub struct AppEntry {
     pub id: String,
     pub name: String,
-    /// "installed" (from the OS app list) or "imported" (added by the user).
+    /// "installed" (from the OS app list), "imported" (added by the user) or
+    /// "running" (only known because a window is open).
     pub kind: String,
     pub aumid: Option<String>,
     pub path: Option<String>,

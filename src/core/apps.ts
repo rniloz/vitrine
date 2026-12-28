@@ -16,8 +16,29 @@ export function mergeApps(installed: AppEntry[], lib: LibraryConfig, icons: Reco
 function rebuild() {
   const { installed, importedIcons } = useRt.getState();
   const apps = mergeApps(installed, useConfig.getState().config.library, importedIcons);
-  useRt.setState({ apps, byId: new Map(apps.map((a) => [a.id, a])) });
+  useRt.setState({ apps });
+  index();
 }
+const index = () => useRt.setState((s) => ({ byId: new Map([...s.apps, ...s.strays].map((a) => [a.id, a])) }));
+/** What Vitrine learned about open apps outside the app list; null while asking. */
+const met = new Map<string, App | null>();
+/** Gives every open window that no known app claims an entry of its own. */
+function findStrays() {
+  const { apps, running, scan, strays: old } = useRt.getState();
+  if (scan === "loading") return;
+  const strays: App[] = [];
+  for (const w of strayWindows(apps, running)) {
+    const id = strayId(w), app = met.get(id);
+    if (app) strays.push(app);
+    if (app !== undefined) continue;
+    met.set(id, null);
+    void native.windowApp(w.hwnd, id).then((a) => met.set(id, { ...a, originalName: a.name, realPath: a.path }), () => met.delete(id)).then(() => met.has(id) && findStrays());
+  }
+  if (shallow(strays, old)) return;
+  useRt.setState({ strays });
+  index();
+}
+useRt.subscribe((s, p) => { if (s.running !== p.running || s.apps !== p.apps || s.scan !== p.scan) findStrays(); });
 useRt.subscribe((s, p) => { if (s.installed !== p.installed || s.importedIcons !== p.importedIcons) rebuild(); });
 useConfig.subscribe((s, p) => {
   const [a, b] = [s.config.library, p.config.library];
@@ -99,9 +120,25 @@ export function removeImported(id: string) {
 const stem = (p: string) => (p.split(/[\\/]/).pop() ?? "").replace(/\.\w+$/, "").toLowerCase();
 const folder = (p: string) => p.slice(0, p.lastIndexOf("\\") + 1).toLowerCase();
 /** Programs that run other things: their path says nothing about the app. */
-const HOSTS = new Set(["explorer", "cmd", "powershell", "pwsh", "rundll32", "mmc", "java", "javaw", "python", "pythonw", "wscript", "cscript", "msiexec", "control"]);
+const HOSTS = new Set(["explorer", "cmd", "powershell", "pwsh", "rundll32", "mmc", "java", "javaw", "python", "pythonw", "wscript", "cscript", "msiexec", "control", "applicationframehost", "electron"]);
+/** Apps outside the app list are told apart the way the taskbar does it. */
+export const strayId = (w: RunningWindow) => `run:${(w.aumid || w.exe || String(w.hwnd)).toLowerCase()}`;
+export const isStray = (id: string) => id.startsWith("run:");
+/** One open window for each app that isn't in the list. */
+export function strayWindows(apps: App[], running: RunningWindow[]): RunningWindow[] {
+  const claimed = new Set(apps.filter((a) => a.category !== "Documents & Links").flatMap((a) => windowsOf(a, running).map((w) => w.hwnd)));
+  const first = new Map<string, RunningWindow>();
+  // By handle, so using a window doesn't reorder the dock.
+  for (const w of running.filter((x) => !claimed.has(x.hwnd)).sort((a, b) => a.hwnd - b.hwnd)) if (!first.has(strayId(w))) first.set(strayId(w), w);
+  return [...first.values()];
+}
+/** Whether an open app can be started again from its own file, and so be pinned. */
+export const canPin = (app: App) => app.kind !== "running" || (!!app.path && !HOSTS.has(stem(app.path)) && !/\\windowsapps\\/i.test(app.path));
+/** Whether Vitrine can start another copy of an app. */
+export const canOpen = (app: App) => canPin(app) || !!app.aumid;
 /** Finds an app's open windows by identity, then by program. */
 export function windowsOf(app: App, running: RunningWindow[]): RunningWindow[] {
+  if (app.kind === "running") return running.filter((w) => strayId(w) === app.id);
   if (app.aumid) {
     const id = app.aumid.toLowerCase();
     const exact = running.filter((w) => w.aumid?.toLowerCase() === id);

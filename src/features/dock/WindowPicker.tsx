@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import { Glass } from "@/components/Glass";
 import { attempt, launch } from "@/core/actions";
-import { windowsOf } from "@/core/apps";
+import { canOpen, windowsOf } from "@/core/apps";
 import { clamp } from "@/core/color";
 import { native, type RunningWindow } from "@/core/native";
 import { type App, useRt } from "@/core/runtime";
@@ -76,7 +76,7 @@ function Panel({ app, x, y, hover, sel }: { app: App; x: number; y: number; hove
     <motion.div className="pickwrap" style={{ left, top, width }} initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, transition: { duration: 0.1 } }} transition={{ type: "spring", stiffness: 560, damping: 38 }}>
       {hover && <span className="pickwrap__bridge" data-hit />}
       <Glass innerRef={ref} hit solid="pop" radius={22} className="picks" role="dialog" aria-label={`Windows of ${app.name}`} onKeyDown={key}>
-        <header><b>{app.name}</b><button type="button" onClick={() => { close(); void launch(app); }}><Plus size={14} />New window</button></header>
+        <header><b>{app.name}</b>{canOpen(app) && <button type="button" onClick={() => { close(); void launch(app); }}><Plus size={14} />New window</button>}</header>
         <div className="picks__grid" style={{ gridTemplateColumns: `repeat(${cols}, 224px)`, maxHeight: a.h * 0.7 }}>{wins.map((w) => <Card key={w.hwnd} w={w} chosen={w.hwnd === sel} />)}</div>
       </Glass>
     </motion.div>

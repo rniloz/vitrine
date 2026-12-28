@@ -257,6 +257,12 @@ pub async fn app_launch(app: AppHandle, target: LaunchTarget) -> Result<Vec<Usag
 pub async fn windows_list() -> Result<Vec<RunningWindow>> {
     bg(|| os::mta(|| Ok(os::running::list()))).await
 }
+/// The app behind an open window that isn't in the app list.
+#[tauri::command]
+pub async fn window_app(app: AppHandle, hwnd: i64, id: String) -> Result<AppEntry> {
+    let dir = app.state::<Media>().icons();
+    bg(move || os::running::describe(hwnd, id, dir)).await
+}
 #[tauri::command]
 pub async fn window_preview(hwnd: i64) -> Result<Option<String>> {
     bg(move || os::running::preview(hwnd)).await

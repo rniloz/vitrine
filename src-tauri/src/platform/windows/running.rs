@@ -1,16 +1,17 @@
 //! Top-level windows, the way the taskbar sees them.
-use super::from_wide;
+use super::{from_wide, icons};
 use crate::error::{AppError, Result};
-use crate::platform::types::RunningWindow;
+use crate::platform::types::{AppEntry, RunningWindow};
 use std::collections::HashMap;
 use std::sync::Mutex;
-use windows::core::{BOOL, PCWSTR, PWSTR};
+use windows::core::{Interface, BOOL, HSTRING, PCWSTR, PWSTR};
 use windows::Win32::Foundation::{CloseHandle, HWND, LPARAM, RECT, WPARAM};
 use windows::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_CLOAKED};
-use windows::Win32::Storage::EnhancedStorage::PKEY_AppUserModel_ID;
+use windows::Win32::Storage::EnhancedStorage::{PKEY_AppUserModel_ID, PKEY_FileDescription};
 use windows::Win32::Storage::Packaging::Appx::GetApplicationUserModelId;
 use windows::Win32::System::Threading::*;
 use windows::Win32::UI::Shell::PropertiesSystem::{IPropertyStore, SHGetPropertyStoreForWindow};
+use windows::Win32::UI::Shell::{IShellItem, IShellItem2, SHCreateItemFromParsingName, SIGDN_NORMALDISPLAY};
 use windows::Win32::UI::WindowsAndMessaging::*;
 
 type Info = (String, Option<String>);
@@ -137,6 +138,39 @@ pub fn list() -> Vec<RunningWindow> {
 fn known(hwnd: i64) -> Result<HWND> {
     let h = HWND(hwnd as _);
     if unsafe { is_app_window(h) } { Ok(h) } else { Err(AppError::new("That window has already closed.")) }
+}
+/// Programs that run other things, so their own name and icon say little.
+const HOSTS: [&str; 11] = ["java", "javaw", "python", "pythonw", "mmc", "rundll32", "wscript", "cscript", "msiexec", "applicationframehost", "electron"];
+/// Name and icon for the app of an open window that isn't in the app list,
+/// such as a portable program. `id` is what the interface knows it by.
+pub fn describe(hwnd: i64, id: String, icon_dir: std::path::PathBuf) -> Result<AppEntry> {
+    super::sta(move || unsafe {
+        let h = known(hwnd)?;
+        let mut pid = 0;
+        GetWindowThreadProcessId(h, Some(&mut pid));
+        let (exe, proc_id) = process_info(pid);
+        let stem = std::path::Path::new(&exe).file_stem().and_then(|s| s.to_str()).unwrap_or("").to_string();
+        let host = stem.is_empty() || HOSTS.contains(&stem.to_lowercase().as_str());
+        let find = |p: &str| SHCreateItemFromParsingName::<_, _, IShellItem>(&HSTRING::from(p), None).ok();
+        let aumid = window_aumid(h).or(proc_id);
+        let store = aumid.as_ref().and_then(|a| find(&format!("shell:AppsFolder\\{a}")));
+        let file = if exe.is_empty() { None } else { find(&exe) };
+        let name = match (&store, &file) {
+            (Some(i), _) => i.GetDisplayName(SIGDN_NORMALDISPLAY).ok().map(|p| super::take(p)),
+            (None, Some(i)) if !host => i.cast::<IShellItem2>().ok().and_then(|i| i.GetString(&PKEY_FileDescription).ok()).map(|p| super::take(p)),
+            _ => Some(title(h)),
+        };
+        let name = name.map(|n| n.trim().to_string()).filter(|n| !n.is_empty()).unwrap_or(if stem.is_empty() { title(h) } else { stem });
+        let key = crate::media::hash_hex(id.as_bytes());
+        let own = || icons::of_window(h);
+        let img = match (&store, &file) {
+            (Some(i), _) => icons::extract(i).or_else(own),
+            (None, Some(i)) if !host => icons::extract(i).or_else(own),
+            (None, f) => own().or_else(|| f.as_ref().and_then(|i| icons::extract(i))),
+        };
+        let (icon, mask) = img.map(|i| icons::save(&i, &icon_dir, &key)).unwrap_or_default();
+        Ok(AppEntry { id, name, kind: "running".into(), aumid: store.and(aumid), path: Some(exe).filter(|e| !e.is_empty()), args: None, category: "Other".into(), icon, mask })
+    })
 }
 /// A small picture for the window picker. Minimized windows have none, and a
 /// window that stopped responding is skipped because reading it would hang.

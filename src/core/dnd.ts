@@ -2,7 +2,7 @@
 import type { PointerEvent as RPointerEvent } from "react";
 import { create } from "zustand";
 import { addToFolder, createFolder, pin, removeFromFolders, toggleIn, unpin } from "./actions";
-import { moveBefore, sortApps } from "./apps";
+import { canPin, isStray, moveBefore, sortApps } from "./apps";
 import { useRt } from "./runtime";
 import { update, useConfig } from "./store";
 import { holdPointer } from "./surfaces";
@@ -57,6 +57,8 @@ export function startDrag(e: RPointerEvent, id: string, source: Drag["source"], 
     let over = hit?.zone ?? null;
     // Edges of a tile reorder, its centre makes a folder.
     if (over?.startsWith("app:") && hit && (hit.part < 0.28 || hit.part > 0.86)) over = `before:${over.slice(4)}`;
+    // An app outside the app list can only go to the dock.
+    if (isStray(id)) { const app = useRt.getState().byId.get(id); if (over !== "dock" || !app || !canPin(app)) over = null; }
     useDnd.setState({ drag: { id, source, size, x: ev.clientX, y: ev.clientY }, over, hint: hintFor(over, source) });
   };
   const end = (commit: boolean) => {
