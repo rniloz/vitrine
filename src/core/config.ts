@@ -92,6 +92,8 @@ const dock = obj({
   hoverPreview: bool(true),
   labels: bool(true),
   reserve: bool(false),
+  /** Most apps shown before the rest moves behind "..."; 0: as many as fit. */
+  maxApps: num(0, 0, 30),
   showStart: bool(true),
   showLibrary: bool(true),
   showSearch: bool(true),

@@ -1,9 +1,9 @@
-import { LayoutGrid, Search, SlidersHorizontal, Trash2 } from "lucide-react";
+import { Ellipsis, LayoutGrid, Search, SlidersHorizontal, Trash2 } from "lucide-react";
 import { type CSSProperties, type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AppIcon } from "@/components/AppIcon";
 import { Glass, RefractionContext, useTheme } from "@/components/Glass";
 import { activate, appMenu, attempt } from "@/core/actions";
-import { importApps, stepWindow, windowsOf } from "@/core/apps";
+import { importApps, stepWindow, visibleApps, windowsOf } from "@/core/apps";
 import { startDrag, useDnd, wasDragged } from "@/core/dnd";
 import { toneAt } from "@/core/backdrop";
 import { contrast, mix, onColor } from "@/core/color";
@@ -15,6 +15,7 @@ import { magnify, spring, type Spring, step } from "@/core/spring";
 import { flushAll, update, useSection } from "@/core/store";
 import { wake } from "@/core/surfaces";
 import { css, dockVars } from "@/core/theme";
+import { closeMore, More } from "./More";
 import { closeWindow, openWindow, stepAside, useWm, workArea } from "@/core/wm";
 
 interface Item { key: string; kind: "app" | "tool" | "sep" | "clock"; label: string; id?: string; pinned?: boolean; dots?: number; active?: boolean; body?: ReactNode; open?: (e: React.MouseEvent) => void; menu?: (e: React.MouseEvent) => void }
@@ -27,6 +28,8 @@ function Clock({ vertical }: { vertical: boolean }) {
   return <span className="clock"><b>{timeText(now, f)}</b>{date && <small>{date}</small>}</span>;
 }
 const Tool = ({ icon: Icon }: { icon: typeof Search }) => <span className="dock__tool"><Icon size="46%" strokeWidth={1.9} /></span>;
+/** Length of the clock for a given icon size. */
+const clockLength = (s: number, vertical: boolean) => (vertical ? s : 92 * Math.max(0.8, Math.min(1.2, s / 46)));
 
 export function Dock() {
   const d = useSection("dock");
@@ -35,10 +38,10 @@ export function Dock() {
   const running = useRt((s) => s.running);
   const launching = useRt((s) => s.launching);
   const forcedHidden = useRt((s) => s.dockHidden);
-  const busy = useRt((s) => !!s.menu || !!s.picker || s.control || s.search || !!s.calendar);
-  useSection("bar"); // its height moves the dock
+  const busy = useRt((s) => !!s.menu || !!s.picker || s.control || s.search || !!s.calendar || !!s.more);
+  const bar = useSection("bar"); // its height moves the dock
   const bin = useBin(d.showBin);
-  useRt((s) => s.metrics);
+  const metrics = useRt((s) => s.metrics);
   const wins = useWm((s) => s.wins);
   const drag = useDnd((s) => s.drag);
   const over = useDnd((s) => s.over);
@@ -63,7 +66,7 @@ export function Dock() {
     d.items.forEach((id) => add(id, true));
     const open = [...byId.values()].filter((a) => !d.items.includes(a.id) && a.category !== "Documents & Links" && windowsOf(a, running).length);
     const claimed = new Set<number>();
-    const extra = open.filter((a) => { const w = windowsOf(a, running); const fresh = w.some((x) => !claimed.has(x.hwnd)); w.forEach((x) => claimed.add(x.hwnd)); return fresh; }).slice(0, 12);
+    const extra = open.filter((a) => { const w = windowsOf(a, running); const fresh = w.some((x) => !claimed.has(x.hwnd)); w.forEach((x) => claimed.add(x.hwnd)); return fresh; });
     if (extra.length && d.items.length) out.push({ key: "sep-run", kind: "sep", label: "" });
     extra.forEach((a) => add(a.id, false));
     if (out.length > start && start) out.splice(start, 0, { key: "sep-apps", kind: "sep", label: "" });
@@ -82,19 +85,32 @@ export function Dock() {
     return out;
   }, [d, byId, running, wins, bin, vertical]);
 
-  const flow = useMemo(() => items.filter((i) => !(drag?.source === "dock" && i.key === drag.id)), [items, drag?.id, drag?.source]);
-  // Too many icons for the screen: shrink everything until the dock fits,
-  // leaving room for the extra length magnification adds.
-  const wide = (s: number) => (vertical ? s : 92 * Math.max(0.8, Math.min(1.2, s / 46)));
-  const fit = (() => {
-    const [s, g] = [d.iconSize * d.scale, d.spacing * d.scale];
-    const icons = flow.filter((i) => i.kind === "app" || i.kind === "tool").length, clock = flow.some((i) => i.kind === "clock") ? wide(s) : 0;
-    const need = icons * s + clock + Math.max(0, flow.length - 1) * g + d.padding * d.scale * 2 + s * (max - 1) * 2.6;
-    const area = workArea();
-    return Math.max(0.35, Math.min(1, ((vertical ? area.h : area.w) - 24) / need));
-  })();
+  // Too many apps for the screen: icons shrink a little, then the last apps
+  // move behind a "..." button. Leaves room for the length magnification adds.
+  const { flow, extra, fit } = useMemo(() => {
+    const all = items.filter((i) => !(drag?.source === "dock" && i.key === drag.id));
+    const apps = all.filter((i) => i.kind === "app"), area = workArea();
+    const scaleOf = (list: Item[]) => {
+      const [s, g] = [d.iconSize * d.scale, d.spacing * d.scale];
+      const icons = list.filter((i) => i.kind === "app" || i.kind === "tool").length, clock = list.some((i) => i.kind === "clock") ? clockLength(s, vertical) : 0;
+      const need = icons * s + clock + Math.max(0, list.length - 1) * g + d.padding * d.scale * 2 + s * (max - 1) * 2.6;
+      return ((vertical ? area.h : area.w) - 24) / need;
+    };
+    const first = (n: number) => {
+      if (n >= apps.length) return all;
+      const rest = apps.slice(n), gone = new Set(rest), list = all.filter((i) => !gone.has(i));
+      const more: Item = { key: "more", kind: "tool", label: `${rest.length} more app${rest.length === 1 ? "" : "s"}`, body: <Tool icon={Ellipsis} />, dots: rest.some((i) => i.dots) ? 1 : 0, active: rest.some((i) => i.active), open: (e) => { const at = e.currentTarget.getBoundingClientRect(); useRt.setState((s) => ({ more: s.more ? null : at, picker: null, control: false, search: false, calendar: null })); } };
+      list.splice(list.findLastIndex((i) => i.kind === "app") + 1, 0, more);
+      // Without running apps after it, their separator has nothing to separate.
+      return list.filter((i, k) => i.key !== "sep-run" || list[k + 1]?.kind === "app");
+    };
+    const n = visibleApps(apps.length, d.maxApps, (k) => scaleOf(first(k)) >= 0.85), flow = first(n);
+    return { flow, extra: apps.slice(n).map((i) => ({ ...i, id: i.id! })), fit: Math.max(0.35, Math.min(1, scaleOf(flow))) };
+    // The bar and the screen decide how much room workArea() finds.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [items, drag?.id, drag?.source, d, vertical, max, metrics, bar]);
   const S = d.iconSize * d.scale * fit, gap = d.spacing * d.scale * fit, pad = d.padding * d.scale * fit;
-  const thick = S + pad * 2, CLOCK = wide(S);
+  const thick = S + pad * 2, CLOCK = clockLength(S, vertical);
   const root = useRef<HTMLDivElement>(null), pill = useRef<HTMLDivElement>(null), reach = useRef<HTMLDivElement>(null), tip = useRef<HTMLDivElement>(null);
   const nodes = useRef(new Map<string, HTMLElement>());
   const phys = useRef(new Map<string, Phys>());
@@ -254,6 +270,7 @@ export function Dock() {
   };
   const press = (i: Item, e: React.MouseEvent) => {
     const p = useRt.getState().picker;
+    if (i.key !== "more") closeMore();
     if (!i.id || p?.id !== i.id || !p.sel) return i.open?.(e);
     useRt.setState({ picker: null });
     stepAside();
@@ -271,7 +288,8 @@ export function Dock() {
     return () => clearTimeout(t);
   }, [peekId]);
   const picking = useRt((s) => !!s.picker);
-  const label = picking ? undefined : hoverItem?.label;
+  const opened = useRt((s) => !!s.more);
+  const label = picking || (opened && hover === "more") ? undefined : hoverItem?.label;
   return (
     <>
       {d.autoHide && hidden && !forcedHidden && <div data-hit className={`dock__strip dock__strip--${d.edge}`} onPointerEnter={() => { clearTimeout(leaveTimer.current); setInside(true); }} />}
@@ -297,6 +315,7 @@ export function Dock() {
         </div>
         {d.labels && <div ref={tip} className="dock__tip" data-show={(label && !drag) || undefined}><Glass radius={11} lens={false} solid="pop">{label ?? " "}</Glass></div>}
       </div>
+      <More apps={extra} />
     </>
   );
 }

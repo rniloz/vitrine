@@ -90,7 +90,7 @@ function useLauncher() {
       if (f.own) return;
       useRt.setState({ search: false, control: false, calendar: null });
       closeMenu();
-      useRt.setState({ picker: null });
+      useRt.setState({ picker: null, more: null });
       if (f.desktop) useWm.setState({ aside: false });
       else if (useConfig.getState().config.windows.stepAside) useWm.setState({ aside: true });
     });
@@ -111,6 +111,7 @@ function useLauncher() {
       const s = useRt.getState();
       if (t.closest(".dock, .menuwrap, .popover, .toasts")) return;
       if (s.picker && !t.closest(".picks")) useRt.setState({ picker: null });
+      if (s.more && !t.closest(".more")) useRt.setState({ more: null });
       if (s.calendar && !t.closest(".cal, .bar__clock")) useRt.setState({ calendar: null });
       if (s.control && !t.closest(".cc, .bar")) useRt.setState({ control: false });
       if (s.search && !t.closest(".search, .bar")) useRt.setState({ search: false });

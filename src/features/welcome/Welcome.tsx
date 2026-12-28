@@ -65,6 +65,15 @@ function ScrollDemo() {
     </div>
   );
 }
+function MoreDemo() {
+  const all = useRt((s) => s.apps), open = useBeat(1500) % 2 === 1, ids = all.filter((a) => a.category !== "Documents & Links").slice(0, 9).map((a) => a.id);
+  return (
+    <div className="show__more">
+      <motion.div className="show__dock" initial={false} animate={{ opacity: open ? 1 : 0, y: open ? 0 : 18, scale: open ? 1 : 0.9 }} transition={{ type: "spring", stiffness: 320, damping: 26 }}>{ids.slice(5).map((id) => <AppIcon key={id} id={id} size={46} />)}</motion.div>
+      <div className="show__dock">{ids.slice(0, 5).map((id) => <AppIcon key={id} id={id} size={54} />)}<span className="show__etc"><i /><i /><i /></span></div>
+    </div>
+  );
+}
 function DockDemo() {
   const items = useSection("dock").items, all = useRt((s) => s.apps), n = useBeat(420);
   const mine = items.filter((i) => all.some((a) => a.id === i)), ids = (mine.length > 3 ? mine : all.map((a) => a.id)).slice(0, 8);
@@ -145,6 +154,7 @@ const SLIDES: Record<Show, Slide[]> = {
     { since: "", title: "Yours.", text: "Pick a look now. The Appearance Studio changes everything else.", demo: <LookDemo />, keys: ["Alt", "Shift", "S"] },
   ],
   news: [
+    { since: "2.3.0", title: "More apps.", text: "Apps that don’t fit in the dock now wait behind a ... button. Choose how many stay in Appearance Studio, under Dock.", demo: <MoreDemo /> },
     { since: "2.2.0", title: "Widgets.", text: "Put a clock, music, weather and more on your wallpaper, behind your windows.", demo: <KindsDemo /> },
     { since: "2.2.0", title: "Clock.", text: "Pick a style and add it. Drag it on the desktop to move it, or right-click it to edit.", demo: <ClockDemo /> },
     { since: "2.2.0", title: "Music.", text: "The song that’s playing, with its cover and controls. Find all widgets in Settings.", demo: <MusicDemo /> },

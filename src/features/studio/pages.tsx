@@ -104,6 +104,7 @@ export function DockPage({ d }: { d: DockConfig }) {
         {s("scale", "Dock size", 0.6, 1.6, 0.05, pct)}{s("iconSize", "Icon size", 24, 88, 1)}{s("spacing", "Icon spacing", 0, 32, 1)}{s("padding", "Thickness", 2, 32, 1)}{s("length", "Minimum length", 0, 100, 1, (v) => `${v}%`)}{s("radius", "Corner radius", 0, 60, 1)}{s("magnify", "Magnification", 1, 2.4, 0.05, (v) => `${v.toFixed(2)}×`)}
       </Group>
       <Group title="Behavior">
+        <Row label="Apps in the dock" hint="Auto shows all that fit. The rest opens from the ... button"><Slider label="Apps in the dock" value={d.maxApps} min={0} max={30} step={1} format={(v) => (v ? `Up to ${v}` : "Auto")} onChange={(maxApps) => set({ maxApps })} /></Row>
         {t("autoHide", "Hide automatically")}{hasMonitor && t("reserve", "Keep space free for the dock", "Maximized apps stop at the dock's edge")}{t("indicators", "Mark running apps")}{d.indicators && <Row label="Mark style"><Segmented label="Mark style" value={d.indicatorStyle} options={[{ id: "dot", name: "Dots" }, { id: "bar", name: "Bar" }, { id: "glow", name: "Glow" }]} onChange={(indicatorStyle) => set({ indicatorStyle })} /></Row>}
         <Row label="When an app opens"><Segmented label="When an app opens" value={d.launchEffect} options={[{ id: "bounce", name: "Bounce" }, { id: "pulse", name: "Pulse" }, { id: "none", name: "Nothing" }]} onChange={(launchEffect) => set({ launchEffect })} /></Row>
         {t("hoverPreview", "Show windows on hover", "Rest on a running app to see its windows")}{t("labels", "Show names on hover")}

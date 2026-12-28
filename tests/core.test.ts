@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mergeApps, moveBefore, sortApps, stepWindow, windowsOf } from "@/core/apps";
+import { mergeApps, moveBefore, sortApps, stepWindow, visibleApps, windowsOf } from "@/core/apps";
 import { needsSwitch, wallpaperFor } from "@/core/daynight";
 import { accentFrom, contrast, hexToRgb, hsvToRgb, onColor, parseColor, rgbToHex, rgbToHsv } from "@/core/color";
 import { coverRect } from "@/core/backdrop";
@@ -53,6 +53,15 @@ describe("dock scrolling", () => {
     expect(stepWindow(l, 30, 1)?.hwnd).toBe(10);
     expect(stepWindow(l.map((w) => ({ ...w, foreground: false })), undefined, 1)?.hwnd).toBe(10);
     expect(stepWindow([], undefined, 1)).toBeUndefined();
+  });
+  it("moves apps that don't fit behind the more button", () => {
+    const room = (k: number) => (n: number) => n <= k;
+    expect(visibleApps(8, 0, room(30))).toBe(8);
+    expect(visibleApps(40, 0, room(24))).toBe(24);
+    expect(visibleApps(20, 10, room(30))).toBe(10);
+    expect(visibleApps(20, 10, room(6))).toBe(6);
+    expect(visibleApps(5, 10, room(0))).toBe(1);
+    expect(visibleApps(0, 0, room(0))).toBe(0);
   });
 });
 describe("day and night wallpaper", () => {
@@ -261,10 +270,10 @@ describe("presentation", () => {
     expect(whatToShow(null, true)).toBe("intro");
     expect(whatToShow(null, false)).toBe("news");
     expect(whatToShow("1.9.0", false)).toBe("news");
-    expect(whatToShow("2.2.0", false)).toBeNull();
-    expect(whatToShow("2.1.0", false)).toBe("news");
-    const all = [{ since: "2.2.0" }, { since: "2.1.0" }], since = (v: string | null) => slidesSince(all, v).map((s) => s.since);
-    expect([since("2.1.0"), since("2.0.0"), since(null), since("2.2.0")]).toEqual([["2.2.0"], ["2.2.0", "2.1.0"], ["2.2.0", "2.1.0"], ["2.2.0"]]);
+    expect(whatToShow("2.3.0", false)).toBeNull();
+    expect(whatToShow("2.2.0", false)).toBe("news");
+    const all = [{ since: "2.3.0" }, { since: "2.2.0" }], since = (v: string | null) => slidesSince(all, v).map((s) => s.since);
+    expect([since("2.2.0"), since("2.1.0"), since(null), since("2.3.0")]).toEqual([["2.3.0"], ["2.3.0", "2.2.0"], ["2.3.0", "2.2.0"], ["2.3.0"]]);
     expect(whatToShow("9.0.0", false)).toBeNull();
   });
 });
